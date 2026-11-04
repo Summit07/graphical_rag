@@ -1,6 +1,8 @@
 import { AskRequest, AskResponse, FactsResponse, HealthResponse } from "@/types";
 
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000";
+const API_BASE_URL =
+  process.env.NEXT_PUBLIC_API_URL ||
+  (typeof window !== "undefined" ? "http://127.0.0.1:8000" : "http://backend:8000");
 
 class ApiService {
   private getUrl(path: string): string {
