@@ -1,0 +1,272 @@
+"use client";
+
+import React, { useState } from "react";
+import { AskResponse } from "@/types";
+import {
+  Send,
+  Sparkles,
+  Bot,
+  Copy,
+  Check,
+  ChevronDown,
+  ChevronUp,
+  Share2,
+  AlertCircle,
+  Lightbulb,
+  SlidersHorizontal,
+} from "lucide-react";
+
+interface AskSectionProps {
+  onAsk: (question: string, limit: number) => Promise<AskResponse>;
+}
+
+const SAMPLE_QUESTIONS = [
+  "Who sells the phone case related to iPhone 16?",
+  "Which accessories are compatible with iPhone 16?",
+  "Who purchased iPhone 16?",
+  "Which brand makes iPhone 16?",
+];
+
+export function AskSection({ onAsk }: AskSectionProps) {
+  const [question, setQuestion] = useState("");
+  const [limit, setLimit] = useState(200);
+  const [showAdvanced, setShowAdvanced] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [result, setResult] = useState<AskResponse | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
+  const [showFacts, setShowFacts] = useState(true);
+
+  const handleSubmit = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    const trimmed = question.trim();
+    if (!trimmed || loading) return;
+
+    setLoading(true);
+    setError(null);
+    try {
+      const data = await onAsk(trimmed, limit);
+      setResult(data);
+    } catch (err: any) {
+      setError(err.message || "An unexpected error occurred while asking.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleCopy = () => {
+    if (!result?.answer) return;
+    navigator.clipboard.writeText(result.answer);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+  };
+
+  const handleSelectSample = (sample: string) => {
+    setQuestion(sample);
+  };
+
+  return (
+    <div className="w-full max-w-4xl mx-auto px-4 space-y-6">
+      {/* Main Query Card */}
+      <div className="relative group">
+        {/* Glowing gradient background border effect */}
+        <div className="absolute -inset-0.5 rounded-3xl bg-gradient-to-r from-indigo-500 via-purple-500 to-pink-500 opacity-30 dark:opacity-40 group-hover:opacity-70 blur-xl transition-all duration-500 -z-10" />
+
+        <div className="relative glass-panel rounded-3xl p-5 sm:p-7 shadow-xl border border-white/60 dark:border-slate-800/80">
+          <form onSubmit={handleSubmit} className="space-y-4">
+            {/* Input and Ask Button */}
+            <div className="relative flex flex-col sm:flex-row gap-3">
+              <div className="relative flex-1">
+                <input
+                  type="text"
+                  value={question}
+                  onChange={(e) => setQuestion(e.target.value)}
+                  placeholder="Ask a question based on Neo4j knowledge graph..."
+                  className="w-full px-4 py-3.5 pl-11 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white/80 dark:bg-slate-900/80 text-sm focus:outline-none focus:ring-2 focus:ring-purple-500/50 dark:focus:ring-purple-400/50 shadow-inner transition-all text-slate-800 dark:text-slate-100 placeholder:text-slate-400"
+                />
+                <Sparkles className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-purple-500 dark:text-purple-400" />
+              </div>
+
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShowAdvanced(!showAdvanced)}
+                  className={`p-3.5 rounded-2xl border transition-colors ${
+                    showAdvanced
+                      ? "bg-purple-500/10 border-purple-500 text-purple-600 dark:text-purple-400"
+                      : "border-slate-200 dark:border-slate-800 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
+                  }`}
+                  title="Toggle Graph Retrieval Settings"
+                >
+                  <SlidersHorizontal className="w-4 h-4" />
+                </button>
+
+                <button
+                  type="submit"
+                  disabled={loading || !question.trim()}
+                  className="flex-1 sm:flex-initial flex items-center justify-center gap-2 px-6 py-3.5 rounded-2xl font-semibold text-sm text-white bg-gradient-to-r from-indigo-600 via-purple-600 to-pink-600 hover:from-indigo-500 hover:via-purple-500 hover:to-pink-500 disabled:opacity-50 disabled:cursor-not-allowed shadow-md shadow-purple-500/25 transition-all duration-300 hover:scale-[1.02] active:scale-[0.98]"
+                >
+                  {loading ? (
+                    <>
+                      <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                      <span>Generating...</span>
+                    </>
+                  ) : (
+                    <>
+                      <span>Get Answer</span>
+                      <Send className="w-4 h-4" />
+                    </>
+                  )}
+                </button>
+              </div>
+            </div>
+
+            {/* Advanced Settings Drawer */}
+            {showAdvanced && (
+              <div className="p-4 rounded-2xl bg-slate-50/80 dark:bg-slate-900/80 border border-slate-200/80 dark:border-slate-800/80 flex flex-wrap items-center justify-between gap-4 text-xs animate-fade-in">
+                <div>
+                  <span className="font-semibold text-slate-700 dark:text-slate-200">
+                    Graph Context Limit:
+                  </span>
+                  <span className="text-slate-500 dark:text-slate-400 ml-1.5">
+                    Max facts retrieved from Neo4j (LIMIT {limit})
+                  </span>
+                </div>
+                <div className="flex items-center gap-3">
+                  <input
+                    type="range"
+                    min={20}
+                    max={500}
+                    step={10}
+                    value={limit}
+                    onChange={(e) => setLimit(Number(e.target.value))}
+                    className="w-32 accent-purple-600 cursor-pointer"
+                  />
+                  <span className="font-mono font-bold px-2 py-1 rounded bg-slate-200 dark:bg-slate-800 text-slate-800 dark:text-slate-200">
+                    {limit}
+                  </span>
+                </div>
+              </div>
+            )}
+
+            {/* Clickable Sample Questions */}
+            <div className="pt-2">
+              <div className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400 mb-2">
+                <Lightbulb className="w-3.5 h-3.5 text-amber-500" />
+                <span>Try asking:</span>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {SAMPLE_QUESTIONS.map((sample, idx) => (
+                  <button
+                    key={idx}
+                    type="button"
+                    onClick={() => handleSelectSample(sample)}
+                    className="text-xs px-3 py-1.5 rounded-xl border border-slate-200/80 dark:border-slate-800/80 bg-white/60 dark:bg-slate-900/60 hover:bg-gradient-to-r hover:from-indigo-50 hover:to-purple-50 dark:hover:from-indigo-950/40 dark:hover:to-purple-950/40 text-slate-700 dark:text-slate-300 hover:border-purple-300 dark:hover:border-purple-600/50 transition-all text-left"
+                  >
+                    {sample}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </form>
+        </div>
+      </div>
+
+      {/* Error Banner */}
+      {error && (
+        <div className="p-4 rounded-2xl bg-rose-500/10 border border-rose-500/20 text-rose-700 dark:text-rose-300 text-xs flex items-start gap-3 shadow-sm animate-fade-in">
+          <AlertCircle className="w-5 h-5 shrink-0 mt-0.5 text-rose-500" />
+          <div className="flex-1">
+            <p className="font-semibold text-sm">Failed to generate response</p>
+            <p className="mt-1 leading-relaxed">{error}</p>
+          </div>
+        </div>
+      )}
+
+      {/* Answer Result Display */}
+      {result && (
+        <div className="space-y-4 animate-fade-in">
+          {/* Answer Card */}
+          <div className="relative group">
+            <div className="absolute -inset-0.5 rounded-3xl bg-gradient-to-r from-emerald-500 via-teal-500 to-indigo-500 opacity-20 dark:opacity-30 blur-lg transition-opacity duration-300 -z-10" />
+
+            <div className="relative glass-panel rounded-3xl p-6 sm:p-7 shadow-xl border border-slate-200/80 dark:border-slate-800/80 space-y-4">
+              <div className="flex items-center justify-between pb-3 border-b border-slate-200/70 dark:border-slate-800/70">
+                <div className="flex items-center gap-2.5">
+                  <div className="w-8 h-8 rounded-xl bg-gradient-to-tr from-indigo-500 to-purple-600 flex items-center justify-center text-white shadow-sm">
+                    <Bot className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <h3 className="font-bold text-sm text-slate-800 dark:text-slate-100">
+                      AI Generated Answer
+                    </h3>
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                      Grounded strictly in Neo4j facts ({result.facts_count} relationships analyzed)
+                    </p>
+                  </div>
+                </div>
+
+                <button
+                  onClick={handleCopy}
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                >
+                  {copied ? (
+                    <>
+                      <Check className="w-3.5 h-3.5 text-emerald-500" />
+                      <span className="text-emerald-500 font-semibold">Copied!</span>
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="w-3.5 h-3.5" />
+                      <span>Copy</span>
+                    </>
+                  )}
+                </button>
+              </div>
+
+              {/* Answer Text */}
+              <div className="text-slate-800 dark:text-slate-100 text-base leading-relaxed font-normal bg-gradient-to-r from-purple-500/5 to-indigo-500/5 p-4 rounded-2xl border border-purple-500/10">
+                {result.answer}
+              </div>
+
+              {/* Collapsible Graph Facts Context */}
+              <div className="pt-2">
+                <button
+                  onClick={() => setShowFacts(!showFacts)}
+                  className="flex items-center justify-between w-full py-2 px-3 rounded-xl bg-slate-100/60 dark:bg-slate-900/60 text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-200/60 dark:hover:bg-slate-800/60 transition-colors"
+                >
+                  <div className="flex items-center gap-2">
+                    <Share2 className="w-3.5 h-3.5 text-indigo-500" />
+                    <span>
+                      Retrieved Graph Context ({result.facts.length} facts)
+                    </span>
+                  </div>
+                  {showFacts ? (
+                    <ChevronUp className="w-4 h-4" />
+                  ) : (
+                    <ChevronDown className="w-4 h-4" />
+                  )}
+                </button>
+
+                {showFacts && (
+                  <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-64 overflow-y-auto p-1">
+                    {result.facts.map((fact, index) => (
+                      <div
+                        key={index}
+                        className="px-3 py-2 rounded-xl border border-slate-200/70 dark:border-slate-800/70 bg-white/50 dark:bg-slate-950/50 text-xs font-mono text-slate-700 dark:text-slate-300 flex items-center gap-2 hover:border-purple-400 dark:hover:border-purple-600/50 transition-colors"
+                      >
+                        <span className="w-1.5 h-1.5 rounded-full bg-purple-500 shrink-0" />
+                        <span className="truncate">{fact}</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
