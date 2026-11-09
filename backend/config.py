@@ -24,12 +24,33 @@ class Settings:
     OPENAI_API_KEY: Optional[str] = os.getenv("OPENAI_API_KEY")
     OPENAI_MODEL: str = os.getenv("OPENAI_MODEL", "gpt-4.1-mini")
 
+    # LangSmith Observability Configuration
+    LANGCHAIN_TRACING_V2: str = os.getenv("LANGCHAIN_TRACING_V2", "false")
+    LANGCHAIN_API_KEY: Optional[str] = os.getenv("LANGCHAIN_API_KEY") or os.getenv("LANGSMITH_API_KEY")
+    LANGCHAIN_PROJECT: str = os.getenv("LANGCHAIN_PROJECT") or os.getenv("LANGSMITH_PROJECT", "graph-rag-system")
+    LANGCHAIN_ENDPOINT: str = os.getenv("LANGCHAIN_ENDPOINT", "https://api.smith.langchain.com")
+
     API_TITLE: str = "Graph RAG API"
-    API_VERSION: str = "1.0.0"
+    API_VERSION: str = "1.1.0"
     API_DESCRIPTION: str = (
-        "FastAPI backend for Graph RAG using Neo4j knowledge graph "
-        "and OpenAI. Use the interactive Swagger UI below to test endpoints."
+        "FastAPI backend for Graph RAG with Neo4j, OpenAI, LangSmith Observability, "
+        "and RAGAS pipeline evaluation."
     )
+
+    def __init__(self):
+        # Propagate LangSmith configuration to environment variables
+        # so LangChain, LangSmith SDK, and RAGAS pick them up automatically
+        if self.is_langsmith_enabled():
+            os.environ["LANGCHAIN_TRACING_V2"] = "true"
+            if self.LANGCHAIN_API_KEY:
+                os.environ["LANGCHAIN_API_KEY"] = self.LANGCHAIN_API_KEY
+                os.environ["LANGSMITH_API_KEY"] = self.LANGCHAIN_API_KEY
+            os.environ["LANGCHAIN_PROJECT"] = self.LANGCHAIN_PROJECT
+            os.environ["LANGSMITH_PROJECT"] = self.LANGCHAIN_PROJECT
+            os.environ["LANGCHAIN_ENDPOINT"] = self.LANGCHAIN_ENDPOINT
+
+    def is_langsmith_enabled(self) -> bool:
+        return self.LANGCHAIN_TRACING_V2.lower() in ("true", "1", "yes") and bool(self.LANGCHAIN_API_KEY)
 
     def validate_neo4j(self) -> List[str]:
         missing = []
@@ -47,8 +68,15 @@ class Settings:
             missing.append("OPENAI_API_KEY")
         return missing
 
+    def validate_langsmith(self) -> dict:
+        return {
+            "enabled": self.is_langsmith_enabled(),
+            "project": self.LANGCHAIN_PROJECT,
+            "has_api_key": bool(self.LANGCHAIN_API_KEY),
+            "endpoint": self.LANGCHAIN_ENDPOINT,
+        }
+
 
 @lru_cache()
 def get_settings() -> Settings:
     return Settings()
-

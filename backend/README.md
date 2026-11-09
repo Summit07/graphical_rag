@@ -1,6 +1,6 @@
 # Graph RAG FastAPI Backend
 
-This backend converts the Graph RAG logic from `app.py` into production-ready FastAPI endpoints with built-in interactive Swagger UI documentation.
+FastAPI backend providing REST endpoints, interactive Swagger UI, **LangSmith end-to-end tracing**, and **RAGAS automated pipeline evaluation**.
 
 ---
 
@@ -9,46 +9,64 @@ This backend converts the Graph RAG logic from `app.py` into production-ready Fa
 ### 1. Install Dependencies
 ```bash
 pip install -r requirements.txt
-# or from inside the backend directory:
-pip install -r backend/requirements.txt
 ```
 
 ### 2. Configure Environment Variables
-Copy `.env.example` to `.env` (either in the project root or in `backend/`):
+Copy `.env.example` to `.env`:
 ```bash
 cp .env.example .env
 ```
-Update `.env` with your actual Neo4j and OpenAI credentials:
+Update `.env` with your actual credentials:
 ```env
-NEO4J_URI=neo4j+s://<your-instance>.databases.neo4j.io
+NEO4J_URI=bolt://localhost:7687
 NEO4J_USERNAME=neo4j
-NEO4J_PASSWORD=<your-password>
-OPENAI_API_KEY=<your-api-key>
+NEO4J_PASSWORD=password
+OPENAI_API_KEY=sk-proj-your_api_key_here
 OPENAI_MODEL=gpt-4.1-mini
+
+# LangSmith Observability & Tracing
+LANGCHAIN_TRACING_V2=true
+LANGCHAIN_API_KEY=lsv2_pt_your_langsmith_api_key_here
+LANGCHAIN_PROJECT=graph-rag-system
+LANGCHAIN_ENDPOINT=https://api.smith.langchain.com
 ```
 
 ### 3. Start the FastAPI Server
-Run from the project root:
 ```bash
-uvicorn backend.main:app --reload --host 0.0.0.0 --port 8000
-```
-Or run directly from inside the `backend` directory:
-```bash
-cd backend
-python main.py
-# or
 uvicorn main:app --reload --port 8000
 ```
 
 ---
 
-## 📖 Interactive Swagger UI & OpenAPI Docs
+## 🔍 LangSmith Observability
 
-Once the server is running, open your browser:
+Every query to the Graph RAG pipeline is automatically traced to LangSmith with the following structure:
+```
+[Chain] Graph RAG Pipeline
+  ├── [Retriever] Neo4j Fact Retrieval (Cypher query, limit, returned graph context)
+  └── [LLM] OpenAI Answer Generation (prompt, model, latency, token usage, completion)
+```
+View traces at [https://smith.langchain.com](https://smith.langchain.com).
 
-- **Swagger UI (Interactive API Testing):** [http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs)
-- **ReDoc:** [http://127.0.0.1:8000/redoc](http://127.0.0.1:8000/redoc)
-- **OpenAPI Schema:** [http://127.0.0.1:8000/openapi.json](http://127.0.0.1:8000/openapi.json)
+---
+
+## 📊 RAGAS Evaluation
+
+Run automated evaluation to calculate quantitative metric scores:
+- **Faithfulness**: Groundedness in graph facts (hallucination prevention).
+- **Answer Relevancy**: Query semantic relevance.
+- **Context Precision**: Fact retrieval precision.
+- **Context Recall**: Coverage of required concepts.
+
+### Running Evaluation via CLI
+```bash
+python evaluate_ragas.py
+```
+
+### Running Evaluation via API
+```bash
+curl -X POST http://localhost:8000/eval/run -H "Content-Type: application/json" -d '{"limit": 200}'
+```
 
 ---
 
@@ -56,25 +74,13 @@ Once the server is running, open your browser:
 
 | Method | Endpoint | Description |
 | :--- | :--- | :--- |
-| `GET` | `/` | API status and overview of routes |
-| `GET` | `/health` | Connectivity check for Neo4j & OpenAI configuration |
+| `GET` | `/` | API status and route overview |
+| `GET` | `/health` | Connectivity check for Neo4j, OpenAI & LangSmith |
 | `GET` | `/facts` | Retrieve facts (`source -[relationship]-> target`) stored in Neo4j |
-| `POST` | `/ask` | Submit a question; retrieves graph facts and generates an answer via OpenAI |
+| `POST` | `/ask` | Submit question; retrieves graph facts and generates answer (traced in LangSmith) |
 | `POST` | `/query` | Alias for `/ask` |
-
----
-
-## 🧪 Testing with Swagger UI
-
-1. Open [http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs).
-2. Click on `POST /ask`.
-3. Click the **"Try it out"** button.
-4. Use the pre-filled sample payload:
-   ```json
-   {
-     "question": "Who sells the phone case related to iPhone 16?",
-     "limit": 200
-   }
-   ```
-5. Click **"Execute"** to view the response.
-
+| `POST` | `/eval/run` | Execute RAGAS pipeline evaluation |
+| `GET` | `/eval/latest` | Retrieve latest cached RAGAS evaluation report |
+| `GET` | `/eval/benchmark`| Retrieve benchmark evaluation dataset |
+| `GET` | `/docs` | Interactive Swagger UI |
+| `GET` | `/redoc` | Interactive ReDoc UI |

@@ -2,6 +2,9 @@ export interface HealthResponse {
   status: "healthy" | "degraded" | string;
   neo4j_connected: boolean;
   openai_configured: boolean;
+  langsmith_tracing: boolean;
+  langsmith_project: string;
+  ragas_available: boolean;
   neo4j_uri?: string | null;
   openai_model: string;
   missing_configurations: string[];
@@ -31,5 +34,40 @@ export interface AskResponse {
   answer: string;
   facts_count: number;
   facts: string[];
+  langsmith_traced?: boolean;
 }
 
+export interface OverallScores {
+  rag_score: number;
+  faithfulness: number;
+  answer_relevancy: number;
+  context_precision: number;
+  context_recall: number;
+}
+
+export interface EvaluationSample {
+  index: number;
+  question: string;
+  answer: string;
+  ground_truth: string;
+  contexts_count: number;
+  faithfulness: number;
+  answer_relevancy: number;
+  context_precision: number;
+  context_recall: number;
+}
+
+export interface EvaluationResponse {
+  timestamp: string;
+  sample_count: number;
+  duration_seconds: number;
+  langsmith_tracing: boolean;
+  langsmith_project: string;
+  overall_scores: OverallScores;
+  samples: EvaluationSample[];
+}
+
+export interface BenchmarkCase {
+  question: string;
+  ground_truth: string;
+}

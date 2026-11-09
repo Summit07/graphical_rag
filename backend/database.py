@@ -2,6 +2,14 @@ from typing import Any, Dict, List, Optional, Tuple
 from neo4j import Driver, GraphDatabase
 
 try:
+    from langsmith import traceable
+except ImportError:
+    def traceable(*args, **kwargs):
+        def decorator(fn):
+            return fn
+        return decorator
+
+try:
     from backend.config import get_settings
 except ImportError:
     from config import get_settings
@@ -45,9 +53,11 @@ def close_neo4j_driver():
             _driver = None
 
 
+@traceable(name="Neo4j Fact Retrieval", run_type="retriever")
 def retrieve_graph_facts(driver: Driver, limit: int = 200) -> Tuple[List[str], List[Dict[str, Any]]]:
     """
     Retrieve facts stored as nodes and relationships from Neo4j.
+    Instrumented with LangSmith @traceable for end-to-end retriever observability.
 
     Returns:
         tuple: (list of formatted string facts, list of structured fact dicts)
@@ -81,4 +91,3 @@ def retrieve_graph_facts(driver: Driver, limit: int = 200) -> Tuple[List[str], L
             })
 
     return facts, structured
-

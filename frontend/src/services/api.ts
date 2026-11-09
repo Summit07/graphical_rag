@@ -1,4 +1,11 @@
-import { AskRequest, AskResponse, FactsResponse, HealthResponse } from "@/types";
+import {
+  AskRequest,
+  AskResponse,
+  BenchmarkCase,
+  EvaluationResponse,
+  FactsResponse,
+  HealthResponse,
+} from "@/types";
 
 const API_BASE_URL =
   process.env.NEXT_PUBLIC_API_URL ||
@@ -67,7 +74,66 @@ class ApiService {
       throw new Error(err.message || "Failed to generate answer from Graph RAG backend.");
     }
   }
+
+  async runEvaluation(limit: number = 200): Promise<EvaluationResponse> {
+    try {
+      const res = await fetch(this.getUrl("/eval/run"), {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ limit }),
+      });
+
+      if (!res.ok) {
+        const errorData = await res.json().catch(() => ({}));
+        throw new Error(errorData.detail || `Evaluation request failed with code ${res.status}`);
+      }
+
+      return await res.json();
+    } catch (err: any) {
+      throw new Error(err.message || "Failed to run RAGAS evaluation.");
+    }
+  }
+
+  async getLatestEvaluation(): Promise<EvaluationResponse | null> {
+    try {
+      const res = await fetch(this.getUrl("/eval/latest"), {
+        method: "GET",
+        headers: { "Content-Type": "application/json" },
+        cache: "no-store",
+      });
+
+      if (res.status === 404) {
+        return null;
+      }
+
+      if (!res.ok) {
+        const errorData = await res.json().catch(() => ({}));
+        throw new Error(errorData.detail || `Failed to fetch latest evaluation (${res.status})`);
+      }
+
+      return await res.json();
+    } catch (err: any) {
+      return null;
+    }
+  }
+
+  async getBenchmark(): Promise<BenchmarkCase[]> {
+    try {
+      const res = await fetch(this.getUrl("/eval/benchmark"), {
+        method: "GET",
+        headers: { "Content-Type": "application/json" },
+        cache: "no-store",
+      });
+
+      if (!res.ok) {
+        return [];
+      }
+
+      return await res.json();
+    } catch (err: any) {
+      return [];
+    }
+  }
 }
 
 export const api = new ApiService();
-

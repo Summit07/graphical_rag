@@ -1,4 +1,4 @@
-from typing import List, Optional
+from typing import Any, Dict, List, Optional
 from pydantic import BaseModel, Field
 
 
@@ -62,15 +62,72 @@ class AskResponse(BaseModel):
             "Phone Case -[SOLD_BY]-> Seller ABC",
         ],
     )
+    langsmith_traced: bool = Field(default=False, description="Whether this execution was traced in LangSmith", example=True)
+
+
+class TestCase(BaseModel):
+    """A test case for RAGAS evaluation."""
+    question: str = Field(..., example="Who sells the phone case related to iPhone 16?")
+    ground_truth: str = Field(..., example="Seller ABC sells the phone case related to iPhone 16.")
+
+
+class EvaluationRunRequest(BaseModel):
+    """Request payload to trigger a RAGAS evaluation run."""
+    custom_cases: Optional[List[TestCase]] = Field(
+        default=None,
+        description="Optional custom benchmark cases. If omitted, default benchmark cases are evaluated.",
+    )
+    limit: Optional[int] = Field(
+        default=200,
+        ge=1,
+        le=1000,
+        description="Max graph facts to retrieve per question",
+        example=200,
+    )
+
+
+class OverallScores(BaseModel):
+    """Composite and individual RAGAS metric scores."""
+    rag_score: float = Field(..., description="Average composite RAG score", example=0.9450)
+    faithfulness: float = Field(..., description="Factual consistency with retrieved graph facts", example=0.9800)
+    answer_relevancy: float = Field(..., description="Relevance of answer to the user question", example=0.9250)
+    context_precision: float = Field(..., description="Precision of retrieved graph context", example=0.9100)
+    context_recall: float = Field(..., description="Recall of ground truth concepts in retrieved context", example=0.9650)
+
+
+class EvaluationSample(BaseModel):
+    """Evaluation breakdown for a single test case."""
+    index: int = Field(..., example=1)
+    question: str = Field(..., example="Who sells the phone case related to iPhone 16?")
+    answer: str = Field(..., example="Seller ABC sells the phone case related to iPhone 16.")
+    ground_truth: str = Field(..., example="Seller ABC sells the phone case related to iPhone 16.")
+    contexts_count: int = Field(..., example=5)
+    faithfulness: float = Field(..., example=1.0)
+    answer_relevancy: float = Field(..., example=0.95)
+    context_precision: float = Field(..., example=0.92)
+    context_recall: float = Field(..., example=1.0)
+
+
+class EvaluationResponse(BaseModel):
+    """Comprehensive RAGAS evaluation response."""
+    timestamp: str = Field(..., example="2026-11-09T12:00:00Z")
+    sample_count: int = Field(..., example=4)
+    duration_seconds: float = Field(..., example=14.32)
+    langsmith_tracing: bool = Field(..., description="Whether RAGAS evaluators logged traces to LangSmith", example=True)
+    langsmith_project: str = Field(..., example="graph-rag-system")
+    overall_scores: OverallScores
+    samples: List[EvaluationSample]
 
 
 class HealthResponse(BaseModel):
-    """Health check status of the backend, Neo4j, and OpenAI."""
+    """Health check status of the backend, Neo4j, OpenAI, and LangSmith."""
     status: str = Field(..., example="healthy")
     neo4j_connected: bool = Field(..., example=True)
     openai_configured: bool = Field(..., example=True)
+    langsmith_tracing: bool = Field(..., description="Whether LangSmith observability is active", example=True)
+    langsmith_project: str = Field(..., example="graph-rag-system")
+    ragas_available: bool = Field(..., description="Whether RAGAS evaluation module is installed and available", example=True)
     neo4j_uri: Optional[str] = Field(None, example="neo4j+s://xxx.databases.neo4j.io")
     openai_model: str = Field(..., example="gpt-4.1-mini")
     missing_configurations: List[str] = Field(default_factory=list, example=[])
     message: str = Field(..., example="Graph RAG API is operational.")
-

@@ -11,6 +11,7 @@ import {
   RefreshCw,
   Database,
   Cpu,
+  Search,
 } from "lucide-react";
 
 interface NavbarProps {
@@ -28,6 +29,7 @@ export function Navbar({
 }: NavbarProps) {
   const isHealthy = health?.status === "healthy";
   const isDegraded = health?.status === "degraded";
+  const isLangSmithActive = health?.langsmith_tracing;
 
   return (
     <header className="sticky top-0 z-50 w-full border-b border-slate-200/60 dark:border-slate-800/60 bg-white/70 dark:bg-slate-950/70 backdrop-blur-xl transition-colors duration-300">
@@ -47,22 +49,38 @@ export function Navbar({
                 Graph RAG
               </span>
               <span className="text-[10px] uppercase font-semibold px-2 py-0.5 rounded-full bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border border-indigo-500/20">
-                FastAPI + Neo4j
+                Neo4j + LangSmith
               </span>
             </div>
             <p className="text-xs text-slate-500 dark:text-slate-400 hidden sm:block">
-              Knowledge Graph Augmented Intelligence
+              Knowledge Graph Augmented Intelligence with RAGAS
             </p>
           </div>
         </div>
 
         {/* Right Action Items */}
         <div className="flex items-center gap-2 sm:gap-3">
+          {/* LangSmith Badge */}
+          <a
+            href="https://smith.langchain.com"
+            target="_blank"
+            rel="noopener noreferrer"
+            className={`hidden md:flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border text-xs font-semibold transition-all ${
+              isLangSmithActive
+                ? "bg-purple-500/10 border-purple-500/30 text-purple-700 dark:text-purple-300 hover:bg-purple-500/20"
+                : "bg-slate-100 dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-500 hover:text-slate-700"
+            }`}
+            title="LangSmith Observability"
+          >
+            <span className={`w-2 h-2 rounded-full ${isLangSmithActive ? "bg-purple-500 animate-pulse" : "bg-slate-400"}`} />
+            <span>LangSmith</span>
+          </a>
+
           {/* Health Status Indicator */}
           <button
             onClick={onOpenStatusModal}
             className="flex items-center gap-2 px-3 py-1.5 rounded-xl border border-slate-200/80 dark:border-slate-800/80 bg-slate-50/80 dark:bg-slate-900/80 text-xs font-medium hover:border-indigo-400 dark:hover:border-indigo-500/50 transition-all duration-200 shadow-sm"
-            title="Click to view detailed backend & database connection status"
+            title="Click to view detailed backend, database & LangSmith status"
           >
             {healthLoading ? (
               <>
@@ -115,4 +133,3 @@ export function Navbar({
     </header>
   );
 }
-

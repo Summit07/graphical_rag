@@ -11,6 +11,9 @@ import {
   RefreshCw,
   Server,
   Key,
+  Activity,
+  Layers,
+  ExternalLink,
 } from "lucide-react";
 
 interface StatusModalProps {
@@ -45,9 +48,9 @@ export function StatusModal({
               <Server className="w-4 h-4" />
             </div>
             <div>
-              <h3 className="font-semibold text-base">Backend & Services Status</h3>
+              <h3 className="font-semibold text-base">Backend & Observability Status</h3>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                Live health check diagnostics
+                Live health check & telemetry diagnostics
               </p>
             </div>
           </div>
@@ -60,7 +63,7 @@ export function StatusModal({
         </div>
 
         {/* Content */}
-        <div className="py-4 space-y-3.5">
+        <div className="py-4 space-y-3.5 max-h-[70vh] overflow-y-auto">
           {error ? (
             <div className="p-3.5 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-600 dark:text-rose-400 text-xs flex items-start gap-2.5">
               <XCircle className="w-4 h-4 mt-0.5 shrink-0" />
@@ -129,6 +132,50 @@ export function StatusModal({
                 </div>
               </div>
 
+              {/* LangSmith Observability Card */}
+              <div className="p-3.5 rounded-xl border border-slate-200/80 dark:border-slate-800/80 bg-slate-50/50 dark:bg-slate-900/50 flex items-center justify-between">
+                <div className="flex items-center gap-3">
+                  <div className="p-2 rounded-lg bg-pink-500/10 text-pink-600 dark:text-pink-400">
+                    <Activity className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <h4 className="text-xs font-semibold">LangSmith Observability</h4>
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                      Project: {health?.langsmith_project || "graph-rag-system"}
+                    </p>
+                  </div>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  {health?.langsmith_tracing ? (
+                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-medium bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
+                      <CheckCircle2 className="w-3 h-3" /> Active Tracing
+                    </span>
+                  ) : (
+                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-medium bg-slate-500/10 text-slate-600 dark:text-slate-400 border border-slate-500/20">
+                      Disabled
+                    </span>
+                  )}
+                </div>
+              </div>
+
+              {/* RAGAS Evaluation Card */}
+              <div className="p-3.5 rounded-xl border border-slate-200/80 dark:border-slate-800/80 bg-slate-50/50 dark:bg-slate-900/50 flex items-center justify-between">
+                <div className="flex items-center gap-3">
+                  <div className="p-2 rounded-lg bg-amber-500/10 text-amber-600 dark:text-amber-400">
+                    <Layers className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <h4 className="text-xs font-semibold">RAGAS Evaluator</h4>
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                      Faithfulness, Relevancy, Precision, Recall
+                    </p>
+                  </div>
+                </div>
+                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-medium bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
+                  <CheckCircle2 className="w-3 h-3" /> Ready
+                </span>
+              </div>
+
               {/* Missing configurations warning */}
               {health?.missing_configurations && health.missing_configurations.length > 0 && (
                 <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/20 text-xs text-amber-700 dark:text-amber-300">
@@ -161,4 +208,3 @@ export function StatusModal({
     </div>
   );
 }
-
