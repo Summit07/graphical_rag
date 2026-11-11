@@ -1,6 +1,6 @@
 # Graph RAG FastAPI Backend
 
-FastAPI backend providing REST endpoints, interactive Swagger UI, **LangSmith end-to-end tracing**, and **RAGAS automated pipeline evaluation**.
+FastAPI backend powered by **LangGraph StateGraph orchestration**, **LangSmith end-to-end tracing**, and **RAGAS automated pipeline evaluation**.
 
 ---
 
@@ -38,13 +38,27 @@ uvicorn main:app --reload --port 8000
 
 ---
 
+## 🕸️ LangGraph Orchestration Workflow
+
+The question-answering workflow is modeled as a compiled state machine (`workflow.py`):
+```
+START ──► [retrieve_facts] ──► (route_condition)
+                                  ├── [has facts] ──► [generate_answer]   ──┐
+                                  └── [no facts]  ──► [handle_empty_facts] ─┴──► [finalize_response] ──► END
+```
+
+Inspect the live Mermaid diagram via `GET /workflow/graph`.
+
+---
+
 ## 🔍 LangSmith Observability
 
 Every query to the Graph RAG pipeline is automatically traced to LangSmith with the following structure:
 ```
-[Chain] Graph RAG Pipeline
-  ├── [Retriever] Neo4j Fact Retrieval (Cypher query, limit, returned graph context)
-  └── [LLM] OpenAI Answer Generation (prompt, model, latency, token usage, completion)
+[Chain] Graph RAG Pipeline (LangGraph)
+  ├── [Node] retrieve_facts (Neo4j Cypher query, limit, returned graph context)
+  ├── [Node] generate_answer (OpenAI prompt, model, latency, token usage, completion)
+  └── [Node] finalize_response (latency & validation)
 ```
 View traces at [https://smith.langchain.com](https://smith.langchain.com).
 
@@ -75,9 +89,10 @@ curl -X POST http://localhost:8000/eval/run -H "Content-Type: application/json" 
 | Method | Endpoint | Description |
 | :--- | :--- | :--- |
 | `GET` | `/` | API status and route overview |
-| `GET` | `/health` | Connectivity check for Neo4j, OpenAI & LangSmith |
+| `GET` | `/health` | Connectivity check for Neo4j, OpenAI, LangSmith & LangGraph |
+| `GET` | `/workflow/graph` | Inspect LangGraph state machine topology and Mermaid flowchart |
 | `GET` | `/facts` | Retrieve facts (`source -[relationship]-> target`) stored in Neo4j |
-| `POST` | `/ask` | Submit question; retrieves graph facts and generates answer (traced in LangSmith) |
+| `POST` | `/ask` | Ask question orchestrated via LangGraph (traced in LangSmith) |
 | `POST` | `/query` | Alias for `/ask` |
 | `POST` | `/eval/run` | Execute RAGAS pipeline evaluation |
 | `GET` | `/eval/latest` | Retrieve latest cached RAGAS evaluation report |

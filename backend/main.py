@@ -25,12 +25,14 @@ try:
         FactsResponse,
         HealthResponse,
         TestCase,
+        WorkflowInfoResponse,
     )
     from backend.services import (
         generate_answer,
         get_openai_client,
         run_graph_rag_pipeline,
     )
+    from backend.workflow import get_workflow_mermaid
 except ImportError:
     from config import get_settings
     from database import (
@@ -53,12 +55,14 @@ except ImportError:
         FactsResponse,
         HealthResponse,
         TestCase,
+        WorkflowInfoResponse,
     )
     from services import (
         generate_answer,
         get_openai_client,
         run_graph_rag_pipeline,
     )
+    from workflow import get_workflow_mermaid
 
 settings = get_settings()
 
@@ -73,6 +77,8 @@ async def lifespan(app: FastAPI):
         print(f"[WARNING] Missing Neo4j configuration: {', '.join(missing_neo4j)}")
     if missing_openai:
         print(f"[WARNING] Missing OpenAI configuration: {', '.join(missing_openai)}")
+
+    print("[INFO] 🕸️ LangGraph state machine orchestration active.")
 
     if settings.is_langsmith_enabled():
         print(f"[INFO] 🔍 LangSmith tracing ACTIVE for project: {settings.LANGCHAIN_PROJECT}")
@@ -95,7 +101,11 @@ app = FastAPI(
     openapi_tags=[
         {
             "name": "Graph RAG",
-            "description": "Endpoints to query the knowledge graph and generate LLM answers (traced in LangSmith).",
+            "description": "Endpoints to query the knowledge graph and generate LLM answers orchestrated by LangGraph.",
+        },
+        {
+            "name": "Workflow (LangGraph)",
+            "description": "Inspect the LangGraph state machine topology, nodes, and Mermaid diagrams.",
         },
         {
             "name": "Knowledge Graph",
@@ -134,14 +144,16 @@ def root():
         "swagger_docs": "/docs",
         "redoc_docs": "/redoc",
         "health_check": "/health",
-        "observability": {
-            "langsmith_tracing": settings.is_langsmith_enabled(),
-            "langsmith_project": settings.LANGCHAIN_PROJECT,
+        "frameworks": {
+            "orchestrator": "LangGraph (StateGraph)",
+            "observability": "LangSmith",
+            "evaluation": "RAGAS",
         },
         "endpoints": {
             "GET /facts": "Retrieve facts stored as nodes and relationships from Neo4j",
-            "POST /ask": "Ask a question answered by OpenAI using Neo4j graph context (traced in LangSmith)",
+            "POST /ask": "Ask a question answered by OpenAI orchestrated by LangGraph",
             "POST /query": "Alias for /ask",
+            "GET /workflow/graph": "Inspect the LangGraph state machine topology and Mermaid flowchart",
             "POST /eval/run": "Run RAGAS evaluation over benchmark dataset",
             "GET /eval/latest": "Get latest RAGAS evaluation results",
             "GET /eval/benchmark": "Get default evaluation benchmark questions",
@@ -154,7 +166,7 @@ def root():
     response_model=HealthResponse,
     tags=["System"],
     summary="Health check & connectivity status",
-    description="Checks whether Neo4j, OpenAI, and LangSmith are configured and reachable.",
+    description="Checks whether Neo4j, OpenAI, LangSmith, and LangGraph are configured and operational.",
 )
 def health_check():
     missing = settings.validate_neo4j() + settings.validate_openai()
@@ -172,15 +184,39 @@ def health_check():
         openai_configured=openai_configured,
         langsmith_tracing=settings.is_langsmith_enabled(),
         langsmith_project=settings.LANGCHAIN_PROJECT,
+        langgraph_orchestration=True,
         ragas_available=True,
         neo4j_uri=settings.NEO4J_URI if settings.NEO4J_URI else None,
         openai_model=settings.OPENAI_MODEL,
         missing_configurations=missing,
         message=(
-            "Graph RAG API is fully operational with LangSmith & RAGAS support."
+            "Graph RAG API is operational, orchestrated by LangGraph with LangSmith & RAGAS telemetry."
             if is_healthy
             else f"API running but incomplete setup. Missing: {missing or 'Neo4j connection failed'}"
         ),
+    )
+
+
+@app.get(
+    "/workflow/graph",
+    response_model=WorkflowInfoResponse,
+    tags=["Workflow (LangGraph)"],
+    summary="Inspect LangGraph workflow topology",
+    description="Returns the nodes, conditional routing rules, and Mermaid flowchart definition of the LangGraph state machine.",
+)
+def get_workflow_info():
+    mermaid_diagram = get_workflow_mermaid()
+    return WorkflowInfoResponse(
+        orchestrator="LangGraph StateGraph",
+        nodes=["retrieve_facts", "handle_empty_facts", "generate_answer", "finalize_response"],
+        routing_rules=[
+            "START -> retrieve_facts",
+            "retrieve_facts -> if facts present -> generate_answer",
+            "retrieve_facts -> if empty facts -> handle_empty_facts",
+            "generate_answer -> finalize_response -> END",
+            "handle_empty_facts -> finalize_response -> END",
+        ],
+        mermaid_diagram=mermaid_diagram,
     )
 
 
@@ -189,7 +225,7 @@ def health_check():
     response_model=FactsResponse,
     tags=["Knowledge Graph"],
     summary="Retrieve facts from Neo4j",
-    description="Fetches relationships stored in Neo4j up to the specified limit (traced as retriever in LangSmith).",
+    description="Fetches relationships stored in Neo4j up to the specified limit.",
 )
 def get_facts(
     limit: int = Query(
@@ -233,10 +269,11 @@ def get_facts(
     "/ask",
     response_model=AskResponse,
     tags=["Graph RAG"],
-    summary="Ask a question using Graph RAG",
+    summary="Ask a question using Graph RAG (LangGraph)",
     description=(
-        "Retrieves context facts from the Neo4j knowledge graph and uses OpenAI to generate an answer. "
-        "The entire pipeline (retrieval + LLM generation) is traced end-to-end in LangSmith."
+        "Executes the LangGraph Graph RAG state machine: retrieves facts from Neo4j, "
+        "evaluates context, conditionally routes to answer generation or empty fallback, "
+        "and validates the response. All nodes and steps are traced in LangSmith."
     ),
 )
 def ask_question(request: AskRequest):
@@ -262,7 +299,7 @@ def ask_question(request: AskRequest):
             detail=f"Missing OpenAI configuration: {', '.join(missing_openai)}. Check your .env file.",
         )
 
-    # 2. Run end-to-end traced pipeline
+    # 2. Run LangGraph pipeline
     try:
         driver = get_neo4j_driver()
         client = get_openai_client()
@@ -275,13 +312,7 @@ def ask_question(request: AskRequest):
     except Exception as exc:
         raise HTTPException(
             status_code=status.HTTP_502_BAD_GATEWAY,
-            detail=f"Graph RAG pipeline failed: {str(exc)}",
-        )
-
-    if not result.get("facts"):
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="No relationships found in the Neo4j database. Add graph data first.",
+            detail=f"LangGraph execution failed: {str(exc)}",
         )
 
     return AskResponse(
@@ -289,6 +320,7 @@ def ask_question(request: AskRequest):
         answer=result["answer"],
         facts_count=result["facts_count"],
         facts=result["facts"],
+        workflow_steps=result.get("workflow_steps", []),
         langsmith_traced=settings.is_langsmith_enabled(),
     )
 

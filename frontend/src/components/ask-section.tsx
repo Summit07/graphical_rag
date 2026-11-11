@@ -14,6 +14,7 @@ import {
   AlertCircle,
   Lightbulb,
   SlidersHorizontal,
+  GitBranch,
 } from "lucide-react";
 
 interface AskSectionProps {
@@ -228,6 +229,28 @@ export function AskSection({ onAsk }: AskSectionProps) {
               <div className="text-slate-800 dark:text-slate-100 text-base leading-relaxed font-normal bg-gradient-to-r from-purple-500/5 to-indigo-500/5 p-4 rounded-2xl border border-purple-500/10">
                 {result.answer}
               </div>
+
+              {/* LangGraph Orchestration Trail */}
+              {result.workflow_steps && result.workflow_steps.length > 0 && (
+                <div className="p-3 rounded-xl bg-slate-50/80 dark:bg-slate-900/60 border border-slate-200/60 dark:border-slate-800/60 flex items-center gap-2 flex-wrap text-xs">
+                  <div className="flex items-center gap-1.5 text-purple-600 dark:text-purple-400 font-semibold shrink-0">
+                    <GitBranch className="w-3.5 h-3.5" />
+                    <span>LangGraph Workflow:</span>
+                  </div>
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    {result.workflow_steps.map((step, idx) => (
+                      <React.Fragment key={idx}>
+                        <span className="px-2 py-0.5 rounded-lg bg-purple-500/10 text-purple-700 dark:text-purple-300 font-mono text-[11px] font-semibold border border-purple-500/20">
+                          {step}
+                        </span>
+                        {idx < result.workflow_steps!.length - 1 && (
+                          <span className="text-slate-400 font-bold">➔</span>
+                        )}
+                      </React.Fragment>
+                    ))}
+                  </div>
+                </div>
+              )}
 
               {/* Collapsible Graph Facts Context */}
               <div className="pt-2">

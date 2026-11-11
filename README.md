@@ -1,12 +1,45 @@
-# Graph RAG Platform (FastAPI + Next.js + Neo4j + LangSmith + RAGAS)
+# Graph RAG Platform (FastAPI + Next.js + Neo4j + LangGraph + LangSmith + RAGAS)
 
-A production-ready, full-stack **Graph RAG (Retrieval-Augmented Generation)** application with end-to-end LLM observability and automated quantitative evaluation:
+A production-ready, full-stack **Graph RAG (Retrieval-Augmented Generation)** application featuring:
+- **LangGraph Orchestration**: Stateful multi-actor workflow engine managing retrieval, routing, and generation.
 - **FastAPI Backend**: Python 3.12 REST API with interactive Swagger UI at `/docs`.
 - **Next.js 14 Frontend**: Interactive UI with radiant color gradients, dark/light theme switching (`next-themes`), live knowledge graph explorer, and evaluation dashboard.
 - **Neo4j Graph Database**: Entity-relationship knowledge graph storing nodes and relationships.
-- **LangSmith Observability**: End-to-end tracing across all retrievers and LLM completions.
+- **LangSmith Observability**: End-to-end tracing across all LangGraph nodes, retrievers, and LLM completions.
 - **RAGAS Pipeline Evaluation**: Automated evaluation measuring Faithfulness, Answer Relevancy, Context Precision, and Context Recall.
 - **Docker Compose**: Lightweight multi-stage containerized setup connected via a custom Docker bridge network.
+
+---
+
+## 🕸️ LangGraph Orchestration Framework
+
+The core Q&A pipeline is orchestrated by a compiled **LangGraph `StateGraph`** (`backend/workflow.py`). Rather than running an inflexible static script, LangGraph models the system as a stateful graph with conditional branching:
+
+### State Machine Architecture
+```mermaid
+graph TD;
+    __start__([Start]):::startNode --> retrieve_facts[1. retrieve_facts];
+    retrieve_facts --> route_condition{Facts Found?};
+    route_condition -- "Yes (Facts > 0)" --> generate_answer[2A. generate_answer];
+    route_condition -- "No (Empty / Error)" --> handle_empty_facts[2B. handle_empty_facts];
+    generate_answer --> finalize_response[3. finalize_response];
+    handle_empty_facts --> finalize_response;
+    finalize_response --> __end__([End]):::endNode;
+
+    classDef startNode fill:#6366f1,stroke:#4f46e5,stroke-width:2px,color:#fff;
+    classDef endNode fill:#ec4899,stroke:#db2777,stroke-width:2px,color:#fff;
+```
+
+### Workflow Nodes Breakdown:
+1. **`retrieve_facts`**: Queries Neo4j for node-relationship-node triples. Updates state with `facts`, `structured_facts`, and `facts_count`.
+2. **`route_after_retrieval` (Conditional Router)**:
+   - If relationships exist $\rightarrow$ transitions to `generate_answer`.
+   - If graph is empty or error occurred $\rightarrow$ transitions to `handle_empty_facts`.
+3. **`generate_answer`**: Calls OpenAI with system prompt and retrieved graph context facts. Synthesizes an answer strictly grounded in the graph facts.
+4. **`handle_empty_facts` (Fallback)**: Gracefully produces a helpful message advising the user to populate the graph, avoiding unnecessary LLM token spend.
+5. **`finalize_response`**: Validates the answer, attaches execution trail (`workflow_steps`), and calculates total processing latency.
+
+> You can inspect the live Mermaid diagram via `GET /workflow/graph`.
 
 ---
 
@@ -33,6 +66,7 @@ A production-ready, full-stack **Graph RAG (Retrieval-Augmented Generation)** ap
                      │   │   backend (FastAPI / Python 3.12)    │   │
                      │   │   Container: graphrag-backend        │   │
                      │   │   Port: 8000                         │   │
+                     │   │   Engine: LangGraph StateGraph       │   │
                      │   └─────────┬──────────────────┬─────────┘   │
                      │             │                  │             │
                      │             │ Bolt (7687)      │ HTTPS       │
@@ -46,9 +80,10 @@ A production-ready, full-stack **Graph RAG (Retrieval-Augmented Generation)** ap
                                      ▼ Telemetry / Tracing
                      ┌──────────────────────────────────────────────┐
                      │        LangSmith Observability Cloud         │
-                     │  - Chain Trace: [Graph RAG Pipeline]         │
-                     │    ├── [Retriever] Neo4j Fact Retrieval      │
-                     │    └── [LLM] OpenAI Answer Generation        │
+                     │  - LangGraph Trace: [Graph RAG Pipeline]     │
+                     │    ├── [Node] retrieve_facts                 │
+                     │    ├── [Node] generate_answer                │
+                     │    └── [Node] finalize_response              │
                      │  - RAGAS Evaluator Traces (Auto-logged)      │
                      └──────────────────────────────────────────────┘
 ```
@@ -57,10 +92,10 @@ A production-ready, full-stack **Graph RAG (Retrieval-Augmented Generation)** ap
 
 ## 🔍 LangSmith Observability & Tracing
 
-LangSmith provides full visibility into every stage of the Graph RAG pipeline:
-1. **Root Chain Tracing**: The entire request is wrapped in a `@traceable(name="Graph RAG Pipeline", run_type="chain")` trace.
-2. **Retriever Tracing**: Neo4j Cypher queries, retrieval latency, and context facts are traced as `[Retriever] Neo4j Fact Retrieval`.
-3. **LLM Generation Tracing**: All calls to OpenAI are wrapped via `langsmith.wrappers.wrap_openai`, logging prompt messages, token usage, latency, and completions.
+LangSmith provides full visibility into every stage of the LangGraph execution:
+1. **LangGraph State Tracking**: Every node execution (`retrieve_facts`, `generate_answer`, `finalize_response`) appears as an observable span in LangSmith with its exact state inputs and outputs.
+2. **Retriever Spans**: Neo4j Cypher queries, retrieval latency, and context facts are traced as retriever spans.
+3. **LLM Generation Spans**: Calls to OpenAI are wrapped via `langsmith.wrappers.wrap_openai`, logging prompt messages, token usage, latency, and completions.
 4. **Interactive Dashboard**: Inspect execution steps, latency bottlenecks, token consumption, and failure points in real time at [https://smith.langchain.com](https://smith.langchain.com).
 
 ### Enabling LangSmith
@@ -78,8 +113,9 @@ LANGCHAIN_ENDPOINT=https://api.smith.langchain.com
 
 **RAGAS** (Retrieval Augmented Generation Assessment) quantitatively evaluates the performance and groundedness of the pipeline:
 
-> **Why RAGAS + LangSmith?**
-> * **LangSmith** gives you the trace to see **what went wrong**.
+> **Why LangGraph + LangSmith + RAGAS?**
+> * **LangGraph** orchestrates the **end-to-end multi-step workflow**.
+> * **LangSmith** gives you the trace to see **what went wrong at each node**.
 > * **RAGAS** gives you a **numeric score** for how good the RAG pipeline is.
 > * Since RAGAS is built on LangChain, **RAGAS evaluators automatically log their evaluation traces to LangSmith**.
 
@@ -101,6 +137,7 @@ Open [http://localhost:8000/docs](http://localhost:8000/docs) and execute:
 - `POST /eval/run` (Triggers RAGAS evaluation over benchmark test cases)
 - `GET /eval/latest` (Retrieves cached evaluation report)
 - `GET /eval/benchmark` (Inspects the benchmark test dataset)
+- `GET /workflow/graph` (Inspects the LangGraph state machine structure)
 
 #### Option 3: Via CLI Script
 Run from terminal:
@@ -146,7 +183,8 @@ docker compose ps
 | :--- | :--- | :--- |
 | **Next.js Web UI** | [http://localhost:3000](http://localhost:3000) | Full interactive Graph RAG dashboard + RAGAS evaluation view |
 | **FastAPI Swagger UI** | [http://localhost:8000/docs](http://localhost:8000/docs) | Interactive API documentation & evaluation endpoints |
-| **FastAPI Health Check** | [http://localhost:8000/health](http://localhost:8000/health) | Backend, Neo4j, OpenAI & LangSmith diagnostic |
+| **LangGraph Topology** | [http://localhost:8000/workflow/graph](http://localhost:8000/workflow/graph) | Mermaid flowchart and state machine nodes |
+| **FastAPI Health Check** | [http://localhost:8000/health](http://localhost:8000/health) | Backend, Neo4j, OpenAI, LangSmith & LangGraph diagnostic |
 | **Neo4j Browser UI** | [http://localhost:7474](http://localhost:7474) | Database visual explorer (User: `neo4j`, Password: `password`) |
 | **LangSmith Tracing** | [https://smith.langchain.com](https://smith.langchain.com) | Trace viewer, token telemetry, and evaluator logs |
 

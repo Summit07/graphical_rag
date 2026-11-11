@@ -34,7 +34,15 @@ export interface AskResponse {
   answer: string;
   facts_count: number;
   facts: string[];
+  workflow_steps?: string[];
   langsmith_traced?: boolean;
+}
+
+export interface WorkflowInfo {
+  orchestrator: string;
+  nodes: string[];
+  routing_rules: string[];
+  mermaid_diagram: string;
 }
 
 export interface OverallScores {

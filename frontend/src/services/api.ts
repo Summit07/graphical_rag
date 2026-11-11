@@ -5,6 +5,7 @@ import {
   EvaluationResponse,
   FactsResponse,
   HealthResponse,
+  WorkflowInfo,
 } from "@/types";
 
 const API_BASE_URL =
@@ -132,6 +133,24 @@ class ApiService {
       return await res.json();
     } catch (err: any) {
       return [];
+    }
+  }
+
+  async getWorkflowInfo(): Promise<WorkflowInfo | null> {
+    try {
+      const res = await fetch(this.getUrl("/workflow/graph"), {
+        method: "GET",
+        headers: { "Content-Type": "application/json" },
+        cache: "no-store",
+      });
+
+      if (!res.ok) {
+        return null;
+      }
+
+      return await res.json();
+    } catch (err: any) {
+      return null;
     }
   }
 }

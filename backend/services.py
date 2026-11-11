@@ -1,4 +1,4 @@
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional
 from openai import OpenAI
 
 try:
@@ -86,44 +86,38 @@ def generate_answer(
     return response.choices[0].message.content
 
 
-@traceable(name="Graph RAG Pipeline", run_type="chain")
+@traceable(name="Graph RAG Pipeline (LangGraph)", run_type="chain")
 def run_graph_rag_pipeline(
     question: str,
     limit: int = 200,
     driver: Optional[Any] = None,
     client: Optional[OpenAI] = None,
+    model: Optional[str] = None,
 ) -> Dict[str, Any]:
     """
-    End-to-end Graph RAG pipeline execution traced as a root chain in LangSmith.
-    Hierarchy in LangSmith:
-      [Chain] Graph RAG Pipeline
-        ├── [Retriever] Neo4j Fact Retrieval
-        └── [LLM] OpenAI Answer Generation
+    Executes the Graph RAG pipeline orchestrated by LangGraph.
+    Traced in LangSmith as a state machine chain:
+      START ➔ retrieve_facts ➔ (router) ➔ generate_answer ➔ finalize_response ➔ END
     """
-    if driver is None:
-        driver = get_neo4j_driver()
-    if client is None:
-        client = get_openai_client()
+    try:
+        from backend.workflow import execute_graphrag_workflow
+    except ImportError:
+        from workflow import execute_graphrag_workflow
 
-    # Step 1: Retrieve facts from Neo4j (Traced as Retriever)
-    facts, structured = retrieve_graph_facts(driver, limit=limit)
-
-    if not facts:
-        return {
-            "question": question,
-            "answer": "No relationships found in the Neo4j database. Add graph data first.",
-            "facts": [],
-            "facts_count": 0,
-            "structured_facts": [],
-        }
-
-    # Step 2: Generate answer using facts (Traced as LLM)
-    answer = generate_answer(question=question, facts=facts, client=client)
+    state_result = execute_graphrag_workflow(
+        question=question,
+        limit=limit,
+        model=model,
+    )
 
     return {
-        "question": question,
-        "answer": answer,
-        "facts": facts,
-        "facts_count": len(facts),
-        "structured_facts": structured,
+        "question": state_result["question"],
+        "answer": state_result["answer"],
+        "facts": state_result["facts"],
+        "facts_count": state_result["facts_count"],
+        "structured_facts": state_result["structured_facts"],
+        "workflow_steps": state_result["workflow_steps"],
+        "execution_time_seconds": state_result["execution_time_seconds"],
+        "retrieval_status": state_result["retrieval_status"],
+        "error": state_result["error"],
     }
