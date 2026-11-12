@@ -1,14 +1,99 @@
 # Graph RAG Platform (FastAPI + Next.js + Neo4j + LangGraph + OpenAI + Groq Failover + LangSmith + RAGAS)
 
-A production-ready, full-stack **Graph RAG (Retrieval-Augmented Generation)** application featuring:
-- **Multi-LLM Automated Failover**: Dual-engine integration supporting both **OpenAI** and **Groq**. If the primary provider hits a rate limit, quota exhaustion (out of tokens), or downtime, the system automatically falls back to the secondary LLM with zero downtime.
-- **LangGraph Orchestration**: Stateful multi-actor workflow engine managing retrieval, router conditions, primary LLM generation, automated failover execution, and response synthesis.
-- **FastAPI Backend**: Python 3.12 REST API with interactive Swagger UI at `/docs`.
-- **Next.js 14 Frontend**: Interactive UI with radiant color gradients, dark/light theme switching (`next-themes`), live knowledge graph explorer, multi-LLM provider indicator, failover alert banners, and RAGAS evaluation dashboard.
-- **Neo4j Graph Database**: Entity-relationship knowledge graph storing nodes and relationships.
-- **LangSmith Observability**: End-to-end tracing across all LangGraph nodes, retrievers, primary LLM attempts, failover spans, and RAGAS evaluators.
+A production-ready, full-stack **Graph RAG (Retrieval-Augmented Generation)** application combining knowledge graphs with modern LLM orchestration, automated multi-provider failover, and end-to-end observability:
+
+- **Multi-LLM Automated Failover**: Dual-engine integration supporting both **OpenAI** and **Groq**. If the primary provider encounters token exhaustion, rate limits (HTTP 429), or an outage, the system automatically switches to the alternative provider without interrupting the user.
+- **LangGraph StateGraph Orchestration**: Stateful workflow engine managing Neo4j fact retrieval, conditional routing, primary generation, failover execution, and response synthesis.
+- **FastAPI Modular Backend**: Python 3.12 REST API organized into purpose-driven folders (`api`, `core`, `database`, `schemas`, `services`, `workflows`, `evaluation`, `scripts`) with interactive Swagger UI at `/docs`.
+- **Next.js 14 Modern Frontend**: User-friendly UI featuring Tailwind CSS, dark/light theme switching (`next-themes`), radiant color gradient effects, interactive particles background, multi-LLM provider selection, live failover alerts, facts explorer, and RAGAS metrics dashboard.
+- **Neo4j Graph Database**: Entity-relationship knowledge graph storing nodes and relationships for context extraction.
+- **LangSmith Observability**: End-to-end tracing across all LangGraph nodes, retrievers, primary LLM attempts, fallback spans, and RAGAS evaluators.
 - **RAGAS Pipeline Evaluation**: Automated evaluation measuring Faithfulness, Answer Relevancy, Context Precision, and Context Recall using either OpenAI or Groq.
-- **Docker Compose**: Lightweight multi-stage containerized setup connected via a custom Docker bridge network.
+- **Docker Compose Deployment**: Lightweight containerized setup with multi-stage builds connected via a dedicated Docker bridge network.
+
+---
+
+## 📁 Repository Structure
+
+```
+graphical_rag/
+├── backend/
+│   ├── api/                     # Modular API routers & endpoint definitions
+│   │   ├── __init__.py          # Exports unified api_router
+│   │   ├── router.py            # Aggregates health, rag, workflow, and eval routers
+│   │   ├── health.py            # GET /health, GET / (health check & diagnostics)
+│   │   ├── rag.py               # GET /facts, POST /ask, POST /query (Graph RAG Q&A)
+│   │   ├── workflow.py          # GET /workflow/graph (LangGraph topology & Mermaid)
+│   │   └── evaluation.py        # POST /eval/run, GET /eval/latest, GET /eval/benchmark
+│   │
+│   ├── core/                    # Application configuration & settings
+│   │   ├── __init__.py          # Exports Settings, get_settings
+│   │   └── config.py            # Pydantic Settings, multi-LLM detection, .env loading
+│   │
+│   ├── database/                # Database connection & queries
+│   │   ├── __init__.py          # Exports Neo4j functions
+│   │   └── neo4j.py             # Neo4j driver singleton, session manager, Cypher queries
+│   │
+│   ├── schemas/                 # Pydantic data models (DTOs)
+│   │   ├── __init__.py          # Exports all request/response models
+│   │   └── models.py            # AskRequest, AskResponse, HealthResponse, FactsResponse, etc.
+│   │
+│   ├── services/                # Business logic & LLM services
+│   │   ├── __init__.py          # Exports LLM & RAG services
+│   │   ├── llm_service.py       # OpenAI & Groq client initialization, completions & LangSmith wrapping
+│   │   └── rag_service.py       # Graph RAG pipeline execution & response synthesis
+│   │
+│   ├── workflows/               # LangGraph orchestration state machines
+│   │   ├── __init__.py          # Exports workflow compiler & runner
+│   │   └── graph_rag.py         # StateGraph definition, nodes, conditional failover routers
+│   │
+│   ├── evaluation/              # RAGAS pipeline evaluation
+│   │   ├── __init__.py          # Exports evaluation runner & benchmarks
+│   │   ├── ragas_evaluator.py   # Benchmark evaluation runner, scoring metrics & caching
+│   │   └── eval_results/        # Cached evaluation output JSON files
+│   │
+│   ├── scripts/                 # Standalone CLI tools & utilities
+│   │   ├── __init__.py
+│   │   └── evaluate_ragas.py    # CLI script to run RAGAS benchmark evaluations
+│   │
+│   ├── main.py                  # FastAPI application entrypoint, middleware, lifespan & router mounting
+│   ├── Dockerfile               # Multi-stage lightweight Docker build
+│   ├── requirements.txt         # Python dependencies
+│   └── README.md                # Backend documentation
+│
+├── frontend/
+│   ├── src/
+│   │   ├── app/                 # Next.js 14 App Router
+│   │   │   ├── layout.tsx       # Root layout with ThemeProvider and fonts
+│   │   │   ├── page.tsx         # Main tabbed dashboard (Ask AI, Graph Facts, RAGAS Eval)
+│   │   │   └── globals.css      # Custom glass-panel styles and color gradients
+│   │   │
+│   │   ├── components/          # Reusable UI components
+│   │   │   ├── navbar.tsx       # Brand header, LangSmith indicator, API health badge, theme toggle
+│   │   │   ├── hero.tsx         # Gradient hero banner with feature highlights
+│   │   │   ├── ask-section.tsx  # Q&A interface with provider selector, failover alert, workflow trail
+│   │   │   ├── facts-explorer.tsx # Interactive Neo4j knowledge graph viewer & search
+│   │   │   ├── evaluation-section.tsx # Quantitative RAGAS benchmark dashboard & score cards
+│   │   │   ├── status-modal.tsx # Diagnostic modal (Neo4j, OpenAI, Groq, LangGraph, LangSmith)
+│   │   │   ├── interactive-bg.tsx # Canvas particles animation background
+│   │   │   ├── theme-provider.tsx # Next-themes provider wrapper
+│   │   │   └── theme-toggle.tsx # Dark/Light mode toggle button
+│   │   │
+│   │   ├── services/
+│   │   │   └── api.ts           # Centralized HTTP client for backend communication
+│   │   │
+│   │   └── types/
+│   │       └── index.ts         # TypeScript interfaces for API requests, responses, and metrics
+│   │
+│   ├── Dockerfile               # Production multi-stage Next.js Dockerfile
+│   ├── package.json             # Frontend dependencies and scripts
+│   └── tailwind.config.ts       # Tailwind CSS design system configuration
+│
+├── docker-compose.yml           # Multi-container orchestration (neo4j + backend + frontend)
+├── .env.example                 # Root environment template
+├── graph.md                     # Knowledge graph Cypher seed queries
+└── README.md                    # Project documentation
+```
 
 ---
 
@@ -22,6 +107,7 @@ This platform implements **automated, transparent multi-provider failover**:
   - **Groq** ultra-low latency LPU inference (default model: `llama-3.3-70b-versatile` or `llama-3.1-8b-instant`)
 - **Configurable Routing**: Select your preferred primary engine (`PRIMARY_LLM_PROVIDER=openai` or `groq`) and toggle automated failover (`ENABLE_LLM_FALLBACK=true`).
 - **Zero Startup Halting**: If only one key is configured, the system operates seamlessly with that provider without blocking startup.
+- **Frontend Observability**: When failover occurs, the UI displays an **Automated Failover Alert Banner** showing the provider switched to and the underlying error reason (e.g. rate limit / token exhaustion).
 - **LangSmith Trace Visibility**: Both the primary attempt and the failover execution are captured as observable spans in LangSmith, logging the exact error reason, token metrics, and latency.
 
 ---
@@ -164,7 +250,7 @@ Open [http://localhost:8000/docs](http://localhost:8000/docs) and execute:
 #### Option 3: Via CLI Script
 Run from your terminal:
 ```bash
-python backend/evaluate_ragas.py
+python backend/scripts/evaluate_ragas.py
 ```
 
 ---
@@ -178,6 +264,11 @@ cp .env.example .env
 ```
 Update `.env` with your API keys:
 ```env
+# Neo4j Database
+NEO4J_URI=bolt://neo4j:7687
+NEO4J_USERNAME=neo4j
+NEO4J_PASSWORD=password
+
 # LLM Providers
 OPENAI_API_KEY=sk-proj-your_openai_api_key_here
 OPENAI_MODEL=gpt-4.1-mini
@@ -193,6 +284,10 @@ ENABLE_LLM_FALLBACK=true
 LANGCHAIN_TRACING_V2=true
 LANGCHAIN_API_KEY=lsv2_pt_your_langsmith_api_key_here
 LANGCHAIN_PROJECT=graph-rag-system
+LANGCHAIN_ENDPOINT=https://api.smith.langchain.com
+
+# Frontend Configuration
+NEXT_PUBLIC_API_URL=http://localhost:8000
 ```
 
 ### 2. Build and Launch Containers
@@ -204,6 +299,31 @@ docker compose up --build -d
 ```bash
 docker compose ps
 ```
+
+---
+
+## 💻 Local Development Setup (Without Docker)
+
+### 1. Start Neo4j
+Ensure Neo4j is running locally on port 7687 (or use a Neo4j Aura cloud instance).
+
+### 2. Run the FastAPI Backend
+```bash
+cd backend
+python -m venv venv
+source venv/bin/activate
+pip install -r requirements.txt
+uvicorn main:app --reload --port 8000
+```
+Swagger UI will be available at [http://localhost:8000/docs](http://localhost:8000/docs).
+
+### 3. Run the Next.js Frontend
+```bash
+cd frontend
+bun install     # or: npm install
+bun run dev     # or: npm run dev
+```
+The web dashboard will be available at [http://localhost:3000](http://localhost:3000).
 
 ---
 
