@@ -1,7 +1,7 @@
 from fastapi import APIRouter
-from backend.core.config import get_settings
-from backend.schemas.models import WorkflowInfoResponse
-from backend.workflows.graph_rag import get_workflow_mermaid
+from core.config import get_settings
+from schemas.models import WorkflowInfoResponse
+from workflows.graph_rag import get_workflow_mermaid
 
 router = APIRouter(tags=["Workflow (LangGraph)"])
 

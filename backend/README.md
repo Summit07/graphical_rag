@@ -97,7 +97,7 @@ LANGCHAIN_ENDPOINT=https://api.smith.langchain.com
 ### 3. Start the FastAPI Server
 From the repository root:
 ```bash
-uvicorn backend.main:app --reload --port 8000
+uvicorn main:app --reload --port 8000
 ```
 Or from the `backend/` directory:
 ```bash

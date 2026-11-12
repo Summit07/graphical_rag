@@ -3,9 +3,9 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 try:
-    from backend.api.router import api_router
-    from backend.core.config import get_settings
-    from backend.database.neo4j import close_neo4j_driver, get_neo4j_driver
+    from api.router import api_router
+    from core.config import get_settings
+    from database.neo4j import close_neo4j_driver, get_neo4j_driver
 except ImportError:
     from api.router import api_router
     from core.config import get_settings

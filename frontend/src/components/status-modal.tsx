@@ -74,7 +74,7 @@ export function StatusModal({
                 <p className="mt-1 text-slate-500 dark:text-slate-400">
                   Ensure the FastAPI backend is running via{" "}
                   <code className="px-1.5 py-0.5 rounded bg-slate-200 dark:bg-slate-800 font-mono text-[11px]">
-                    uvicorn backend.main:app --reload
+                    uvicorn main:app --reload
                   </code>
                 </p>
               </div>

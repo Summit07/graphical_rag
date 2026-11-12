@@ -22,8 +22,8 @@ for path in [str(BACKEND_DIR), str(PROJECT_ROOT)]:
         sys.path.insert(0, path)
 
 try:
-    from backend.core.config import get_settings
-    from backend.evaluation.ragas_evaluator import (
+    from core.config import get_settings
+    from evaluation.ragas_evaluator import (
         DEFAULT_BENCHMARK_CASES,
         run_ragas_evaluation,
     )

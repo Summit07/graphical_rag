@@ -1,6 +1,6 @@
 # Graph RAG Frontend (Next.js 14)
 
-A modern, responsive Next.js 14 frontend application connected to the FastAPI Graph RAG backend. Features an interactive UI/UX with radiant color gradients, dark/light theme switching via `next-themes`, and knowledge graph exploration.
+A modern, responsive Next.js 14 frontend application connected to the FastAPI Graph RAG  Features an interactive UI/UX with radiant color gradients, dark/light theme switching via `next-themes`, and knowledge graph exploration.
 
 ---
 
@@ -22,7 +22,7 @@ A modern, responsive Next.js 14 frontend application connected to the FastAPI Gr
 Ensure your backend is running on `http://127.0.0.1:8000`:
 ```bash
 # In the project root or backend folder:
-uvicorn backend.main:app --reload --port 8000
+uvicorn main:app --reload --port 8000
 ```
 
 ### 2. Configure Environment

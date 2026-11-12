@@ -10,7 +10,7 @@ except ImportError:
         return decorator
 
 try:
-    from backend.core.config import get_settings
+    from core.config import get_settings
 except ImportError:
     from core.config import get_settings
 

@@ -1,8 +1,8 @@
 from fastapi import APIRouter, HTTPException, Query, status
-from backend.core.config import get_settings
-from backend.database.neo4j import get_neo4j_driver, retrieve_graph_facts
-from backend.schemas.models import AskRequest, AskResponse, FactItem, FactsResponse
-from backend.services.rag_service import run_graph_rag_pipeline
+from core.config import get_settings
+from database.neo4j import get_neo4j_driver, retrieve_graph_facts
+from schemas.models import AskRequest, AskResponse, FactItem, FactsResponse
+from services.rag_service import run_graph_rag_pipeline
 
 router = APIRouter()
 

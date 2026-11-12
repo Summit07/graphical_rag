@@ -33,7 +33,7 @@ class ApiService {
       return await res.json();
     } catch (err: any) {
       throw new Error(
-        err.message || "Failed to connect to FastAPI backend. Is it running on port 8000?"
+        err.message || "Failed to connect to FastAPI  Is it running on port 8000?"
       );
     }
   }
@@ -72,7 +72,7 @@ class ApiService {
 
       return await res.json();
     } catch (err: any) {
-      throw new Error(err.message || "Failed to generate answer from Graph RAG backend.");
+      throw new Error(err.message || "Failed to generate answer from Graph RAG ");
     }
   }
 

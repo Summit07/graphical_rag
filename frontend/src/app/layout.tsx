@@ -6,7 +6,7 @@ import { InteractiveBackground } from "@/components/interactive-bg";
 export const metadata: Metadata = {
   title: "Graph RAG | Knowledge Graph Intelligence",
   description:
-    "Interactive Graph RAG application combining Neo4j graph retrieval with OpenAI answer generation, powered by FastAPI backend.",
+    "Interactive Graph RAG application combining Neo4j graph retrieval with OpenAI answer generation, powered by FastAPI ",
 };
 
 export default function RootLayout({

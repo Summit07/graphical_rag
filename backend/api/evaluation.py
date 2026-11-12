@@ -1,12 +1,12 @@
 from typing import List, Optional
 from fastapi import APIRouter, HTTPException, status
-from backend.core.config import get_settings
-from backend.evaluation.ragas_evaluator import (
+from core.config import get_settings
+from evaluation.ragas_evaluator import (
     DEFAULT_BENCHMARK_CASES,
     get_latest_evaluation,
     run_ragas_evaluation,
 )
-from backend.schemas.models import EvaluationResponse, EvaluationRunRequest, TestCase
+from schemas.models import EvaluationResponse, EvaluationRunRequest, TestCase
 
 router = APIRouter(tags=["Evaluation (RAGAS)"])
 

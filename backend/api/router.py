@@ -1,8 +1,8 @@
 from fastapi import APIRouter
-from backend.api.evaluation import router as eval_router
-from backend.api.health import router as health_router
-from backend.api.rag import router as rag_router
-from backend.api.workflow import router as workflow_router
+from api.evaluation import router as eval_router
+from api.health import router as health_router
+from api.rag import router as rag_router
+from api.workflow import router as workflow_router
 
 api_router = APIRouter()
 

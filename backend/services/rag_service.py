@@ -13,8 +13,8 @@ except ImportError:
         return decorator
 
 try:
-    from backend.core.config import get_settings
-    from backend.services.llm_service import call_groq_llm, call_openai_llm
+    from core.config import get_settings
+    from services.llm_service import call_groq_llm, call_openai_llm
 except ImportError:
     from core.config import get_settings
     from services.llm_service import call_groq_llm, call_openai_llm
@@ -55,7 +55,7 @@ def run_graph_rag_pipeline(
       START ➔ retrieve_facts ➔ (router) ➔ generate_answer_primary ➔ (fallback if error) ➔ finalize_response ➔ END
     """
     try:
-        from backend.workflows.graph_rag import execute_graphrag_workflow
+        from workflows.graph_rag import execute_graphrag_workflow
     except ImportError:
         from workflows.graph_rag import execute_graphrag_workflow
 
