@@ -18,9 +18,9 @@ from ragas.metrics.collections import (
 logger = logging.getLogger(__name__)
 
 try:
-    from core.config import get_settings
-    from database.neo4j import get_neo4j_driver
-    from services.rag_service import run_graph_rag_pipeline
+    from backend.core.config import get_settings
+    from backend.database.neo4j import get_neo4j_driver
+    from backend.services.rag_service import run_graph_rag_pipeline
 except ImportError:
     from core.config import get_settings
     from database.neo4j import get_neo4j_driver

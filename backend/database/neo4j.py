@@ -1,5 +1,8 @@
+import logging
 from typing import Any, Dict, List, Optional, Tuple
 from neo4j import Driver, GraphDatabase
+
+logger = logging.getLogger(__name__)
 
 try:
     from langsmith import traceable
@@ -10,11 +13,36 @@ except ImportError:
         return decorator
 
 try:
-    from core.config import get_settings
+    from backend.core.config import get_settings
 except ImportError:
     from core.config import get_settings
 
 _driver: Optional[Driver] = None
+
+
+def normalize_neo4j_uri(uri: str) -> str:
+    """
+    Normalizes Neo4j URIs.
+    If a user accidentally provides the web browser console URL (http://localhost:7474),
+    automatically converts it to the binary protocol (neo4j://localhost:7687 or bolt://localhost:7687).
+    """
+    if not uri:
+        return uri
+    trimmed = uri.strip().rstrip("/")
+    if trimmed.startswith("http://") or trimmed.startswith("https://"):
+        is_secure = trimmed.startswith("https://")
+        scheme = "neo4j+s://" if is_secure else "neo4j://"
+        cleaned = trimmed.replace("https://", "").replace("http://", "")
+        if ":7474" in cleaned:
+            cleaned = cleaned.replace(":7474", ":7687")
+        elif ":" not in cleaned:
+            cleaned = f"{cleaned}:7687"
+        normalized = f"{scheme}{cleaned}"
+        logger.info(
+            f"Normalized Neo4j HTTP URL '{uri}' to binary protocol '{normalized}'"
+        )
+        return normalized
+    return trimmed
 
 
 def get_neo4j_driver() -> Driver:
@@ -25,11 +53,29 @@ def get_neo4j_driver() -> Driver:
     if missing:
         raise ValueError(f"Missing Neo4j configuration: {', '.join(missing)}")
 
+    raw_uri = settings.NEO4J_URI or "neo4j://localhost:7687"
+    normalized_uri = normalize_neo4j_uri(raw_uri)
+
     if _driver is None:
-        _driver = GraphDatabase.driver(
-            settings.NEO4J_URI,
-            auth=(settings.NEO4J_USERNAME, settings.NEO4J_PASSWORD),
-        )
+        try:
+            _driver = GraphDatabase.driver(
+                normalized_uri,
+                auth=(settings.NEO4J_USERNAME, settings.NEO4J_PASSWORD),
+            )
+        except Exception as exc:
+            # Fallback attempt with bolt:// if neo4j:// routing fails on local single-instance
+            if normalized_uri.startswith("neo4j://"):
+                fallback_bolt = normalized_uri.replace("neo4j://", "bolt://", 1)
+                logger.warning(
+                    f"Connection with '{normalized_uri}' encountered error: {exc}. Retrying with '{fallback_bolt}'..."
+                )
+                _driver = GraphDatabase.driver(
+                    fallback_bolt,
+                    auth=(settings.NEO4J_USERNAME, settings.NEO4J_PASSWORD),
+                )
+            else:
+                raise exc
+
     return _driver
 
 
@@ -39,7 +85,8 @@ def verify_neo4j_connectivity() -> bool:
         driver = get_neo4j_driver()
         driver.verify_connectivity()
         return True
-    except Exception:
+    except Exception as exc:
+        logger.warning(f"Neo4j connectivity check failed: {exc}")
         return False
 
 

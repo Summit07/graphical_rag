@@ -7,9 +7,9 @@ from langgraph.graph import END, START, StateGraph
 logger = logging.getLogger(__name__)
 
 try:
-    from core.config import get_settings
-    from database.neo4j import get_neo4j_driver, retrieve_graph_facts
-    from services.llm_service import call_groq_llm, call_openai_llm
+    from backend.core.config import get_settings
+    from backend.database.neo4j import get_neo4j_driver, retrieve_graph_facts
+    from backend.services.llm_service import call_groq_llm, call_openai_llm
 except ImportError:
     from core.config import get_settings
     from database.neo4j import get_neo4j_driver, retrieve_graph_facts

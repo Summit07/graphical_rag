@@ -1,7 +1,13 @@
 from fastapi import APIRouter
-from core.config import get_settings
-from database.neo4j import verify_neo4j_connectivity
-from schemas.models import HealthResponse
+
+try:
+    from backend.core.config import get_settings
+    from backend.database.neo4j import verify_neo4j_connectivity
+    from backend.schemas.models import HealthResponse
+except ImportError:
+    from core.config import get_settings
+    from database.neo4j import verify_neo4j_connectivity
+    from schemas.models import HealthResponse
 
 router = APIRouter(tags=["System"])
 

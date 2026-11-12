@@ -17,7 +17,7 @@ except ImportError:
         return client
 
 try:
-    from core.config import get_settings
+    from backend.core.config import get_settings
 except ImportError:
     from core.config import get_settings
 

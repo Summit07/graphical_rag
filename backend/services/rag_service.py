@@ -13,8 +13,8 @@ except ImportError:
         return decorator
 
 try:
-    from core.config import get_settings
-    from services.llm_service import call_groq_llm, call_openai_llm
+    from backend.core.config import get_settings
+    from backend.services.llm_service import call_groq_llm, call_openai_llm
 except ImportError:
     from core.config import get_settings
     from services.llm_service import call_groq_llm, call_openai_llm

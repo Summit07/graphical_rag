@@ -1,11 +1,21 @@
+import sys
+from pathlib import Path
+
+# Ensure backend and project root directories are in sys.path
+_backend_dir = Path(__file__).resolve().parent
+if str(_backend_dir) not in sys.path:
+    sys.path.insert(0, str(_backend_dir))
+if str(_backend_dir.parent) not in sys.path:
+    sys.path.insert(0, str(_backend_dir.parent))
+
 from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 try:
-    from api.router import api_router
-    from core.config import get_settings
-    from database.neo4j import close_neo4j_driver, get_neo4j_driver
+    from backend.api.router import api_router
+    from backend.core.config import get_settings
+    from backend.database.neo4j import close_neo4j_driver, get_neo4j_driver
 except ImportError:
     from api.router import api_router
     from core.config import get_settings
