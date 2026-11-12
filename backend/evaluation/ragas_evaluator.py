@@ -1,4 +1,5 @@
 import json
+import logging
 import os
 import time
 from datetime import datetime
@@ -6,7 +7,6 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 from datasets import Dataset
-from langchain_openai import ChatOpenAI, OpenAIEmbeddings
 from ragas import evaluate
 from ragas.metrics.collections import (
     answer_relevancy,
@@ -15,14 +15,16 @@ from ragas.metrics.collections import (
     faithfulness,
 )
 
+logger = logging.getLogger(__name__)
+
 try:
-    from backend.config import get_settings
-    from backend.database import get_neo4j_driver
-    from backend.services import get_openai_client, run_graph_rag_pipeline
+    from backend.core.config import get_settings
+    from backend.database.neo4j import get_neo4j_driver
+    from backend.services.rag_service import run_graph_rag_pipeline
 except ImportError:
-    from config import get_settings
-    from database import get_neo4j_driver
-    from services import get_openai_client, run_graph_rag_pipeline
+    from core.config import get_settings
+    from database.neo4j import get_neo4j_driver
+    from services.rag_service import run_graph_rag_pipeline
 
 EVAL_RESULTS_DIR = Path(__file__).resolve().parent / "eval_results"
 EVAL_RESULTS_FILE = EVAL_RESULTS_DIR / "latest_evaluation.json"
@@ -69,48 +71,48 @@ def save_evaluation(results: Dict[str, Any]) -> None:
 def run_ragas_evaluation(
     test_cases: Optional[List[Dict[str, str]]] = None,
     limit: int = 200,
+    preferred_provider: Optional[str] = None,
 ) -> Dict[str, Any]:
     """
     Run RAGAS evaluation on the Graph RAG pipeline.
     
-    1. Runs the live Graph RAG pipeline for each benchmark question.
+    1. Runs the live LangGraph pipeline (with automated failover) for each benchmark question.
     2. Builds the evaluation dataset with questions, answers, graph contexts, and ground truths.
     3. Runs RAGAS evaluators (faithfulness, answer_relevancy, context_precision, context_recall).
        All evaluators automatically log their traces to LangSmith when configured.
     4. Computes quantitative metric scores and returns sample-by-sample diagnostics.
     """
     settings = get_settings()
-    missing_openai = settings.validate_openai()
-    if missing_openai:
-        raise ValueError(f"Missing OpenAI configuration: {', '.join(missing_openai)}")
+    missing_llm = settings.validate_llm_providers()
+    if missing_llm:
+        raise ValueError(f"Missing LLM configuration: {', '.join(missing_llm)}")
 
     cases = test_cases if (test_cases and len(test_cases) > 0) else DEFAULT_BENCHMARK_CASES
     driver = get_neo4j_driver()
-    client = get_openai_client()
 
     questions = []
     answers = []
     contexts = []
     ground_truths = []
+    providers_used = []
 
-    # Step 1: Collect predictions from Graph RAG pipeline
+    # Step 1: Collect predictions from Graph RAG pipeline (orchestrated via LangGraph with failover)
     for case in cases:
         q = case["question"]
         gt = case.get("ground_truth", "")
 
-        # Execute the Graph RAG pipeline (this step is traced in LangSmith)
         pipeline_output = run_graph_rag_pipeline(
             question=q,
             limit=limit,
             driver=driver,
-            client=client,
+            provider=preferred_provider,
         )
 
         questions.append(q)
         answers.append(pipeline_output["answer"])
-        # Ragas expects context as a list of strings for each sample
         contexts.append(pipeline_output["facts"] if pipeline_output["facts"] else ["No facts found."])
         ground_truths.append(gt)
+        providers_used.append(pipeline_output.get("llm_provider", "unknown"))
 
     # Step 2: Build HuggingFace Dataset for RAGAS
     data_dict = {
@@ -122,37 +124,47 @@ def run_ragas_evaluation(
     dataset = Dataset.from_dict(data_dict)
 
     # Step 3: Configure Evaluator Models (Traced via LangSmith automatically)
-    evaluator_llm = ChatOpenAI(
-        model=settings.OPENAI_MODEL,
-        api_key=settings.OPENAI_API_KEY,
-        temperature=0,
-    )
-    evaluator_embeddings = OpenAIEmbeddings(
-        api_key=settings.OPENAI_API_KEY,
-    )
-
-    metrics = [
-        faithfulness,
-        answer_relevancy,
-        context_precision,
-        context_recall,
-    ]
+    evaluator_embeddings = None
+    if settings.has_openai():
+        from langchain_openai import ChatOpenAI, OpenAIEmbeddings
+        evaluator_llm = ChatOpenAI(
+            model=settings.OPENAI_MODEL,
+            api_key=settings.OPENAI_API_KEY,
+            temperature=0,
+        )
+        evaluator_embeddings = OpenAIEmbeddings(
+            api_key=settings.OPENAI_API_KEY,
+        )
+        metrics = [faithfulness, answer_relevancy, context_precision, context_recall]
+    elif settings.has_groq():
+        from langchain_groq import ChatGroq
+        evaluator_llm = ChatGroq(
+            model=settings.GROQ_MODEL,
+            api_key=settings.GROQ_API_KEY,
+            temperature=0,
+        )
+        # Without OpenAI embeddings, evaluate LLM-only metrics
+        metrics = [faithfulness, context_recall]
+    else:
+        raise ValueError("Neither OpenAI nor Groq API keys are available for RAGAS evaluation.")
 
     start_time = time.time()
     # Step 4: Run RAGAS evaluate
-    eval_result = evaluate(
-        dataset=dataset,
-        metrics=metrics,
-        llm=evaluator_llm,
-        embeddings=evaluator_embeddings,
-        raise_exceptions=False,
-    )
+    eval_kwargs: Dict[str, Any] = {
+        "dataset": dataset,
+        "metrics": metrics,
+        "llm": evaluator_llm,
+        "raise_exceptions": False,
+    }
+    if evaluator_embeddings:
+        eval_kwargs["embeddings"] = evaluator_embeddings
+
+    eval_result = evaluate(**eval_kwargs)
     duration_seconds = round(time.time() - start_time, 2)
 
     # Step 5: Format results
     df = eval_result.to_pandas()
 
-    # Calculate aggregate scores, safely handling NaN values
     def safe_mean(col_name: str) -> float:
         if col_name in df.columns:
             val = df[col_name].mean()
@@ -176,6 +188,7 @@ def run_ragas_evaluation(
             "answer": str(row.get("answer", "")),
             "ground_truth": str(row.get("ground_truth", "")),
             "contexts_count": len(row.get("contexts", [])),
+            "llm_provider": providers_used[int(idx)] if int(idx) < len(providers_used) else "unknown",
             "faithfulness": round(float(row.get("faithfulness", 0.0)), 4) if not (row.get("faithfulness") != row.get("faithfulness")) else 0.0,
             "answer_relevancy": round(float(row.get("answer_relevancy", 0.0)), 4) if not (row.get("answer_relevancy") != row.get("answer_relevancy")) else 0.0,
             "context_precision": round(float(row.get("context_precision", 0.0)), 4) if not (row.get("context_precision") != row.get("context_precision")) else 0.0,

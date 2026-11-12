@@ -97,9 +97,10 @@ export default function Home() {
   // Handle Ask Question
   const handleAskQuestion = async (
     question: string,
-    limit: number
+    limit: number,
+    provider?: string
   ): Promise<AskResponse> => {
-    return await api.askQuestion({ question, limit });
+    return await api.askQuestion({ question, limit, provider });
   };
 
   // Handle Run Evaluation

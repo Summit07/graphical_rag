@@ -1,0 +1,45 @@
+from fastapi import APIRouter
+from backend.core.config import get_settings
+from backend.schemas.models import WorkflowInfoResponse
+from backend.workflows.graph_rag import get_workflow_mermaid
+
+router = APIRouter(tags=["Workflow (LangGraph)"])
+
+
+@router.get(
+    "/workflow/graph",
+    response_model=WorkflowInfoResponse,
+    summary="Inspect LangGraph workflow topology",
+    description="Returns the nodes, conditional routing rules, failover configuration, and Mermaid flowchart of the LangGraph state machine.",
+)
+def get_workflow_info():
+    settings = get_settings()
+    mermaid_diagram = get_workflow_mermaid()
+    active_providers = settings.get_active_providers()
+    fallback_provider = None
+    if len(active_providers) > 1 and settings.ENABLE_LLM_FALLBACK:
+        fallback_provider = "groq" if settings.PRIMARY_LLM_PROVIDER == "openai" else "openai"
+
+    return WorkflowInfoResponse(
+        orchestrator="LangGraph StateGraph",
+        nodes=[
+            "retrieve_facts",
+            "handle_empty_facts",
+            "generate_answer_primary",
+            "generate_answer_fallback",
+            "finalize_response",
+        ],
+        routing_rules=[
+            "START -> retrieve_facts",
+            "retrieve_facts -> if facts present -> generate_answer_primary",
+            "retrieve_facts -> if empty facts -> handle_empty_facts",
+            "generate_answer_primary -> if primary success -> finalize_response",
+            "generate_answer_primary -> if primary out of tokens / error -> generate_answer_fallback",
+            "generate_answer_fallback -> finalize_response -> END",
+            "handle_empty_facts -> finalize_response -> END",
+        ],
+        primary_provider=settings.PRIMARY_LLM_PROVIDER,
+        fallback_provider=fallback_provider,
+        fallback_enabled=settings.ENABLE_LLM_FALLBACK,
+        mermaid_diagram=mermaid_diagram,
+    )

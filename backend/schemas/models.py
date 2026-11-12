@@ -44,10 +44,20 @@ class AskRequest(BaseModel):
         description="Maximum number of graph facts to retrieve for context",
         example=200,
     )
+    provider: Optional[str] = Field(
+        default=None,
+        description="Optional preferred LLM provider ('openai' or 'groq'). Automatically fails over if unavailable.",
+        example="openai",
+    )
+    model: Optional[str] = Field(
+        default=None,
+        description="Optional model override",
+        example="gpt-4.1-mini",
+    )
 
 
 class AskResponse(BaseModel):
-    """Response containing the generated answer, retrieved context, and LangGraph workflow steps."""
+    """Response containing the generated answer, context, and multi-LLM failover metadata."""
     question: str = Field(..., example="Who sells the phone case related to iPhone 16?")
     answer: str = Field(..., example="Seller ABC sells the phone case related to iPhone 16.")
     facts_count: int = Field(..., description="Number of facts used as context", example=5)
@@ -62,10 +72,14 @@ class AskResponse(BaseModel):
             "Phone Case -[SOLD_BY]-> Seller ABC",
         ],
     )
+    llm_provider: str = Field(..., description="Provider that generated the answer ('openai' or 'groq')", example="openai")
+    model_used: str = Field(..., description="Model name used to generate the answer", example="gpt-4.1-mini")
+    fallback_triggered: bool = Field(default=False, description="Whether automated failover was triggered (e.g. rate limit / out of tokens)", example=False)
+    fallback_reason: Optional[str] = Field(None, description="Reason for failover if triggered", example="OpenAI RateLimitError: Quota exceeded")
     workflow_steps: List[str] = Field(
         default_factory=list,
         description="LangGraph state machine execution steps visited",
-        example=["retrieve_facts", "generate_answer", "finalize_response"],
+        example=["retrieve_facts", "generate_answer_primary", "finalize_response"],
     )
     langsmith_traced: bool = Field(default=False, description="Whether this execution was traced in LangSmith", example=True)
 
@@ -89,6 +103,11 @@ class EvaluationRunRequest(BaseModel):
         description="Max graph facts to retrieve per question",
         example=200,
     )
+    preferred_provider: Optional[str] = Field(
+        default=None,
+        description="Optional preferred provider for evaluation ('openai' or 'groq')",
+        example="openai",
+    )
 
 
 class OverallScores(BaseModel):
@@ -107,6 +126,7 @@ class EvaluationSample(BaseModel):
     answer: str = Field(..., example="Seller ABC sells the phone case related to iPhone 16.")
     ground_truth: str = Field(..., example="Seller ABC sells the phone case related to iPhone 16.")
     contexts_count: int = Field(..., example=5)
+    llm_provider: str = Field(..., description="LLM provider used for this sample", example="openai")
     faithfulness: float = Field(..., example=1.0)
     answer_relevancy: float = Field(..., example=0.95)
     context_precision: float = Field(..., example=0.92)
@@ -125,22 +145,27 @@ class EvaluationResponse(BaseModel):
 
 
 class WorkflowInfoResponse(BaseModel):
-    """Metadata and Mermaid diagram of the LangGraph state machine."""
+    """Metadata and Mermaid diagram of the LangGraph state machine with multi-LLM failover."""
     orchestrator: str = Field(..., example="LangGraph StateGraph")
     nodes: List[str] = Field(
         ...,
-        example=["retrieve_facts", "handle_empty_facts", "generate_answer", "finalize_response"],
+        example=["retrieve_facts", "handle_empty_facts", "generate_answer_primary", "generate_answer_fallback", "finalize_response"],
     )
     routing_rules: List[str] = Field(
         ...,
         example=[
             "START -> retrieve_facts",
-            "retrieve_facts -> if facts present -> generate_answer",
+            "retrieve_facts -> if facts present -> generate_answer_primary",
             "retrieve_facts -> if empty facts -> handle_empty_facts",
-            "generate_answer -> finalize_response -> END",
+            "generate_answer_primary -> if primary success -> finalize_response",
+            "generate_answer_primary -> if primary out of tokens / error -> generate_answer_fallback",
+            "generate_answer_fallback -> finalize_response -> END",
             "handle_empty_facts -> finalize_response -> END",
         ],
     )
+    primary_provider: str = Field(..., example="openai")
+    fallback_provider: Optional[str] = Field(None, example="groq")
+    fallback_enabled: bool = Field(..., example=True)
     mermaid_diagram: str = Field(
         ...,
         description="Mermaid diagram representing the LangGraph workflow topology",
@@ -148,15 +173,20 @@ class WorkflowInfoResponse(BaseModel):
 
 
 class HealthResponse(BaseModel):
-    """Health check status of the backend, Neo4j, OpenAI, LangSmith, and LangGraph."""
+    """Health check status of the backend, Neo4j, OpenAI, Groq, LangSmith, and LangGraph."""
     status: str = Field(..., example="healthy")
     neo4j_connected: bool = Field(..., example=True)
     openai_configured: bool = Field(..., example=True)
+    groq_configured: bool = Field(..., example=True)
+    active_providers: List[str] = Field(default_factory=list, example=["openai", "groq"])
+    primary_provider: str = Field(..., example="openai")
+    fallback_enabled: bool = Field(..., example=True)
     langsmith_tracing: bool = Field(..., description="Whether LangSmith observability is active", example=True)
     langsmith_project: str = Field(..., example="graph-rag-system")
     langgraph_orchestration: bool = Field(..., description="Whether LangGraph workflow is active", example=True)
     ragas_available: bool = Field(..., description="Whether RAGAS evaluation module is installed and available", example=True)
     neo4j_uri: Optional[str] = Field(None, example="neo4j+s://xxx.databases.neo4j.io")
     openai_model: str = Field(..., example="gpt-4.1-mini")
+    groq_model: str = Field(..., example="llama-3.3-70b-versatile")
     missing_configurations: List[str] = Field(default_factory=list, example=[])
-    message: str = Field(..., example="Graph RAG API is operational with LangGraph, LangSmith, and RAGAS.")
+    message: str = Field(..., example="Graph RAG API is operational with OpenAI + Groq multi-LLM failover.")

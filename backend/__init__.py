@@ -1,2 +1,1 @@
-"""Backend package for Graph RAG FastAPI application."""
-
+"""Graph RAG Backend Package."""

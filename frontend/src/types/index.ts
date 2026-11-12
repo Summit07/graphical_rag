@@ -2,11 +2,17 @@ export interface HealthResponse {
   status: "healthy" | "degraded" | string;
   neo4j_connected: boolean;
   openai_configured: boolean;
+  groq_configured: boolean;
+  active_providers: string[];
+  primary_provider: string;
+  fallback_enabled: boolean;
   langsmith_tracing: boolean;
   langsmith_project: string;
+  langgraph_orchestration: boolean;
   ragas_available: boolean;
   neo4j_uri?: string | null;
   openai_model: string;
+  groq_model: string;
   missing_configurations: string[];
   message: string;
 }
@@ -27,6 +33,8 @@ export interface FactsResponse {
 export interface AskRequest {
   question: string;
   limit?: number;
+  provider?: string;
+  model?: string;
 }
 
 export interface AskResponse {
@@ -34,6 +42,10 @@ export interface AskResponse {
   answer: string;
   facts_count: number;
   facts: string[];
+  llm_provider: string;
+  model_used: string;
+  fallback_triggered?: boolean;
+  fallback_reason?: string | null;
   workflow_steps?: string[];
   langsmith_traced?: boolean;
 }
@@ -42,6 +54,9 @@ export interface WorkflowInfo {
   orchestrator: string;
   nodes: string[];
   routing_rules: string[];
+  primary_provider?: string;
+  fallback_provider?: string | null;
+  fallback_enabled?: boolean;
   mermaid_diagram: string;
 }
 
@@ -59,6 +74,7 @@ export interface EvaluationSample {
   answer: string;
   ground_truth: string;
   contexts_count: number;
+  llm_provider?: string;
   faithfulness: number;
   answer_relevancy: number;
   context_precision: number;
@@ -78,4 +94,10 @@ export interface EvaluationResponse {
 export interface BenchmarkCase {
   question: string;
   ground_truth: string;
+}
+
+export interface EvaluationRunRequest {
+  custom_cases?: BenchmarkCase[];
+  limit?: number;
+  preferred_provider?: string;
 }

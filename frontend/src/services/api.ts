@@ -76,12 +76,15 @@ class ApiService {
     }
   }
 
-  async runEvaluation(limit: number = 200): Promise<EvaluationResponse> {
+  async runEvaluation(limit: number = 200, preferredProvider?: string): Promise<EvaluationResponse> {
     try {
       const res = await fetch(this.getUrl("/eval/run"), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ limit }),
+        body: JSON.stringify({
+          limit,
+          preferred_provider: preferredProvider || undefined,
+        }),
       });
 
       if (!res.ok) {

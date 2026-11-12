@@ -10,9 +10,9 @@ except ImportError:
         return decorator
 
 try:
-    from backend.config import get_settings
+    from backend.core.config import get_settings
 except ImportError:
-    from config import get_settings
+    from core.config import get_settings
 
 _driver: Optional[Driver] = None
 

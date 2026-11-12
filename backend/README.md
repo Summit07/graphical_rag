@@ -1,6 +1,58 @@
 # Graph RAG FastAPI Backend
 
-FastAPI backend powered by **LangGraph StateGraph orchestration**, **LangSmith end-to-end tracing**, and **RAGAS automated pipeline evaluation**.
+FastAPI backend powered by **LangGraph StateGraph orchestration**, **Multi-LLM Automated Failover (OpenAI + Groq)**, **LangSmith end-to-end tracing**, and **RAGAS automated pipeline evaluation**.
+
+---
+
+## 📁 Modular Folder Structure
+
+The backend code has been reorganized into clear, purpose-driven folders following modern FastAPI and clean architecture best practices:
+
+```
+backend/
+├── api/                         # API routers and endpoints
+│   ├── __init__.py              # Re-exports unified api_router
+│   ├── router.py                # Aggregates all modular sub-routers
+│   ├── health.py                # GET /health, GET / (health check & diagnostics)
+│   ├── rag.py                   # GET /facts, POST /ask, POST /query (Graph RAG Q&A)
+│   ├── workflow.py              # GET /workflow/graph (LangGraph topology & Mermaid)
+│   └── evaluation.py            # POST /eval/run, GET /eval/latest, GET /eval/benchmark
+│
+├── core/                        # Core configuration & environment management
+│   ├── __init__.py              # Re-exports Settings, get_settings
+│   └── config.py                # Pydantic Settings, environment validation, multi-LLM detection
+│
+├── database/                    # Database connection & queries
+│   ├── __init__.py              # Re-exports Neo4j functions
+│   └── neo4j.py                 # Neo4j driver singleton, session manager, Cypher queries
+│
+├── schemas/                     # Pydantic request & response data models (DTOs)
+│   ├── __init__.py              # Re-exports all data models
+│   └── models.py                # AskRequest, AskResponse, HealthResponse, FactsResponse, etc.
+│
+├── services/                    # Business logic & LLM services
+│   ├── __init__.py              # Re-exports LLM & RAG services
+│   ├── llm_service.py           # OpenAI & Groq client initialization, completions & LangSmith wrapping
+│   └── rag_service.py           # Graph RAG pipeline execution & response synthesis
+│
+├── workflows/                   # LangGraph orchestration state machines
+│   ├── __init__.py              # Re-exports workflow compiler & runner
+│   └── graph_rag.py             # StateGraph definition, nodes, conditional failover routers
+│
+├── evaluation/                  # RAGAS pipeline evaluation
+│   ├── __init__.py              # Re-exports evaluation runner & benchmarks
+│   ├── ragas_evaluator.py       # Benchmark evaluation runner, scoring metrics & caching
+│   └── eval_results/            # Cached evaluation output JSON files
+│
+├── scripts/                     # Standalone CLI tools & utilities
+│   ├── __init__.py
+│   └── evaluate_ragas.py        # CLI script to run RAGAS benchmark evaluations
+│
+├── main.py                      # FastAPI application entrypoint, middleware, lifespan & router mounting
+├── Dockerfile                   # Multi-stage lightweight Docker build
+├── requirements.txt             # Python dependencies
+└── README.md                    # Backend documentation
+```
 
 ---
 
@@ -18,11 +70,22 @@ cp .env.example .env
 ```
 Update `.env` with your actual credentials:
 ```env
+# Neo4j Database
 NEO4J_URI=bolt://localhost:7687
 NEO4J_USERNAME=neo4j
 NEO4J_PASSWORD=password
-OPENAI_API_KEY=sk-proj-your_api_key_here
+
+# LLM Provider 1: OpenAI
+OPENAI_API_KEY=sk-proj-your_openai_key_here
 OPENAI_MODEL=gpt-4.1-mini
+
+# LLM Provider 2: Groq
+GROQ_API_KEY=gsk_your_groq_key_here
+GROQ_MODEL=llama-3.3-70b-versatile
+
+# Failover Routing
+PRIMARY_LLM_PROVIDER=openai
+ENABLE_LLM_FALLBACK=true
 
 # LangSmith Observability & Tracing
 LANGCHAIN_TRACING_V2=true
@@ -32,19 +95,34 @@ LANGCHAIN_ENDPOINT=https://api.smith.langchain.com
 ```
 
 ### 3. Start the FastAPI Server
+From the repository root:
+```bash
+uvicorn backend.main:app --reload --port 8000
+```
+Or from the `backend/` directory:
 ```bash
 uvicorn main:app --reload --port 8000
 ```
 
 ---
 
-## 🕸️ LangGraph Orchestration Workflow
+## ⚡ Multi-LLM Failover Architecture
 
-The question-answering workflow is modeled as a compiled state machine (`workflow.py`):
-```
-START ──► [retrieve_facts] ──► (route_condition)
-                                  ├── [has facts] ──► [generate_answer]   ──┐
-                                  └── [no facts]  ──► [handle_empty_facts] ─┴──► [finalize_response] ──► END
+If the primary LLM runs out of tokens, encounters a rate limit (HTTP 429), or is temporarily down, the request automatically falls over to the secondary provider without failing the user's request.
+
+### LangGraph State Machine Workflow
+```mermaid
+graph TD;
+    START --> retrieve_facts[retrieve_facts];
+    retrieve_facts --> route_after_retrieval{Facts Found?};
+    route_after_retrieval -- "Facts > 0" --> generate_answer_primary[generate_answer_primary];
+    route_after_retrieval -- "Facts == 0" --> handle_empty_facts[handle_empty_facts];
+    generate_answer_primary --> route_after_primary{Primary Success?};
+    route_after_primary -- "Success" --> finalize_response[finalize_response];
+    route_after_primary -- "Out of Tokens / Error" --> generate_answer_fallback[generate_answer_fallback];
+    generate_answer_fallback --> finalize_response;
+    handle_empty_facts --> finalize_response;
+    finalize_response --> END;
 ```
 
 Inspect the live Mermaid diagram via `GET /workflow/graph`.
@@ -57,8 +135,9 @@ Every query to the Graph RAG pipeline is automatically traced to LangSmith with 
 ```
 [Chain] Graph RAG Pipeline (LangGraph)
   ├── [Node] retrieve_facts (Neo4j Cypher query, limit, returned graph context)
-  ├── [Node] generate_answer (OpenAI prompt, model, latency, token usage, completion)
-  └── [Node] finalize_response (latency & validation)
+  ├── [Node] generate_answer_primary (Primary LLM attempt: OpenAI / Groq)
+  ├── [Node] generate_answer_fallback (Fallback LLM execution if primary fails)
+  └── [Node] finalize_response (latency, provider metadata & validation)
 ```
 View traces at [https://smith.langchain.com](https://smith.langchain.com).
 
@@ -72,30 +151,33 @@ Run automated evaluation to calculate quantitative metric scores:
 - **Context Precision**: Fact retrieval precision.
 - **Context Recall**: Coverage of required concepts.
 
+Supports evaluation using either OpenAI or Groq.
+
 ### Running Evaluation via CLI
 ```bash
-python evaluate_ragas.py
+python backend/scripts/evaluate_ragas.py
 ```
 
 ### Running Evaluation via API
 ```bash
-curl -X POST http://localhost:8000/eval/run -H "Content-Type: application/json" -d '{"limit": 200}'
+curl -X POST http://localhost:8000/eval/run \
+  -H "Content-Type: application/json" \
+  -d '{"limit": 200, "preferred_provider": "openai"}'
 ```
 
 ---
 
 ## 🛠 Available Endpoints
 
-| Method | Endpoint | Description |
-| :--- | :--- | :--- |
-| `GET` | `/` | API status and route overview |
-| `GET` | `/health` | Connectivity check for Neo4j, OpenAI, LangSmith & LangGraph |
-| `GET` | `/workflow/graph` | Inspect LangGraph state machine topology and Mermaid flowchart |
-| `GET` | `/facts` | Retrieve facts (`source -[relationship]-> target`) stored in Neo4j |
-| `POST` | `/ask` | Ask question orchestrated via LangGraph (traced in LangSmith) |
-| `POST` | `/query` | Alias for `/ask` |
-| `POST` | `/eval/run` | Execute RAGAS pipeline evaluation |
-| `GET` | `/eval/latest` | Retrieve latest cached RAGAS evaluation report |
-| `GET` | `/eval/benchmark`| Retrieve benchmark evaluation dataset |
-| `GET` | `/docs` | Interactive Swagger UI |
-| `GET` | `/redoc` | Interactive ReDoc UI |
+| Method | Endpoint | Router Module | Description |
+| :--- | :--- | :--- | :--- |
+| `GET` | `/` | `api/health.py` | API status and route overview |
+| `GET` | `/health` | `api/health.py` | Connectivity check for Neo4j, OpenAI, Groq, LangSmith & LangGraph |
+| `GET` | `/workflow/graph` | `api/workflow.py` | Inspect LangGraph state machine topology and Mermaid flowchart |
+| `GET` | `/facts` | `api/rag.py` | Retrieve facts (`source -[relationship]-> target`) stored in Neo4j |
+| `POST` | `/ask` | `api/rag.py` | Ask question orchestrated via LangGraph with multi-LLM failover (traced in LangSmith) |
+| `POST` | `/query` | `api/rag.py` | Alias for `/ask` |
+| `POST` | `/eval/run` | `api/evaluation.py` | Execute RAGAS pipeline evaluation (OpenAI / Groq) |
+| `GET` | `/eval/latest` | `api/evaluation.py` | Retrieve latest cached RAGAS evaluation report |
+| `GET` | `/eval/benchmark`| `api/evaluation.py` | Retrieve benchmark evaluation dataset |
+| `GET` | `/docs` | `main.py` | Interactive Swagger UI |

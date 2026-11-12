@@ -13,7 +13,8 @@ import {
   Key,
   Activity,
   Layers,
-  ExternalLink,
+  GitBranch,
+  Zap,
 } from "lucide-react";
 
 interface StatusModalProps {
@@ -48,9 +49,9 @@ export function StatusModal({
               <Server className="w-4 h-4" />
             </div>
             <div>
-              <h3 className="font-semibold text-base">Backend & Observability Status</h3>
+              <h3 className="font-semibold text-base">Backend & Multi-LLM Status</h3>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                Live health check & telemetry diagnostics
+                Live health check, failover routing & telemetry
               </p>
             </div>
           </div>
@@ -63,7 +64,7 @@ export function StatusModal({
         </div>
 
         {/* Content */}
-        <div className="py-4 space-y-3.5 max-h-[70vh] overflow-y-auto">
+        <div className="py-4 space-y-3 max-h-[70vh] overflow-y-auto">
           {error ? (
             <div className="p-3.5 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-600 dark:text-rose-400 text-xs flex items-start gap-2.5">
               <XCircle className="w-4 h-4 mt-0.5 shrink-0" />
@@ -81,14 +82,14 @@ export function StatusModal({
           ) : (
             <>
               {/* Neo4j Status Card */}
-              <div className="p-3.5 rounded-xl border border-slate-200/80 dark:border-slate-800/80 bg-slate-50/50 dark:bg-slate-900/50 flex items-center justify-between">
+              <div className="p-3 rounded-xl border border-slate-200/80 dark:border-slate-800/80 bg-slate-50/50 dark:bg-slate-900/50 flex items-center justify-between">
                 <div className="flex items-center gap-3">
                   <div className="p-2 rounded-lg bg-indigo-500/10 text-indigo-600 dark:text-indigo-400">
                     <Database className="w-4 h-4" />
                   </div>
                   <div>
                     <h4 className="text-xs font-semibold">Neo4j Database</h4>
-                    <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate max-w-[240px]">
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate max-w-[220px]">
                       {health?.neo4j_uri || "URI not set"}
                     </p>
                   </div>
@@ -107,13 +108,13 @@ export function StatusModal({
               </div>
 
               {/* OpenAI Status Card */}
-              <div className="p-3.5 rounded-xl border border-slate-200/80 dark:border-slate-800/80 bg-slate-50/50 dark:bg-slate-900/50 flex items-center justify-between">
+              <div className="p-3 rounded-xl border border-slate-200/80 dark:border-slate-800/80 bg-slate-50/50 dark:bg-slate-900/50 flex items-center justify-between">
                 <div className="flex items-center gap-3">
-                  <div className="p-2 rounded-lg bg-purple-500/10 text-purple-600 dark:text-purple-400">
+                  <div className="p-2 rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
                     <Cpu className="w-4 h-4" />
                   </div>
                   <div>
-                    <h4 className="text-xs font-semibold">OpenAI LLM</h4>
+                    <h4 className="text-xs font-semibold">OpenAI Provider</h4>
                     <p className="text-[11px] text-slate-500 dark:text-slate-400">
                       Model: {health?.openai_model || "gpt-4.1-mini"}
                     </p>
@@ -122,7 +123,7 @@ export function StatusModal({
                 <div className="flex items-center gap-1.5">
                   {health?.openai_configured ? (
                     <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-medium bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
-                      <CheckCircle2 className="w-3 h-3" /> Configured
+                      <CheckCircle2 className="w-3 h-3" /> Ready
                     </span>
                   ) : (
                     <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-medium bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20">
@@ -132,8 +133,52 @@ export function StatusModal({
                 </div>
               </div>
 
+              {/* Groq Status Card */}
+              <div className="p-3 rounded-xl border border-slate-200/80 dark:border-slate-800/80 bg-slate-50/50 dark:bg-slate-900/50 flex items-center justify-between">
+                <div className="flex items-center gap-3">
+                  <div className="p-2 rounded-lg bg-amber-500/10 text-amber-600 dark:text-amber-400">
+                    <Zap className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <h4 className="text-xs font-semibold">Groq Provider</h4>
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                      Model: {health?.groq_model || "llama-3.3-70b-versatile"}
+                    </p>
+                  </div>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  {health?.groq_configured ? (
+                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-medium bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
+                      <CheckCircle2 className="w-3 h-3" /> Ready
+                    </span>
+                  ) : (
+                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-medium bg-slate-500/10 text-slate-600 dark:text-slate-400 border border-slate-500/20">
+                      <Key className="w-3 h-3" /> Not Configured
+                    </span>
+                  )}
+                </div>
+              </div>
+
+              {/* Multi-LLM Failover Routing Card */}
+              <div className="p-3 rounded-xl border border-slate-200/80 dark:border-slate-800/80 bg-slate-50/50 dark:bg-slate-900/50 flex items-center justify-between">
+                <div className="flex items-center gap-3">
+                  <div className="p-2 rounded-lg bg-purple-500/10 text-purple-600 dark:text-purple-400">
+                    <GitBranch className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <h4 className="text-xs font-semibold">LLM Failover Orchestration</h4>
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                      Primary: <span className="font-semibold text-purple-600 dark:text-purple-400">{health?.primary_provider || "openai"}</span> • Failover: {health?.fallback_enabled ? "Enabled" : "Disabled"}
+                    </p>
+                  </div>
+                </div>
+                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-medium bg-purple-500/10 text-purple-600 dark:text-purple-400 border border-purple-500/20">
+                  <CheckCircle2 className="w-3 h-3" /> LangGraph
+                </span>
+              </div>
+
               {/* LangSmith Observability Card */}
-              <div className="p-3.5 rounded-xl border border-slate-200/80 dark:border-slate-800/80 bg-slate-50/50 dark:bg-slate-900/50 flex items-center justify-between">
+              <div className="p-3 rounded-xl border border-slate-200/80 dark:border-slate-800/80 bg-slate-50/50 dark:bg-slate-900/50 flex items-center justify-between">
                 <div className="flex items-center gap-3">
                   <div className="p-2 rounded-lg bg-pink-500/10 text-pink-600 dark:text-pink-400">
                     <Activity className="w-4 h-4" />
@@ -159,9 +204,9 @@ export function StatusModal({
               </div>
 
               {/* RAGAS Evaluation Card */}
-              <div className="p-3.5 rounded-xl border border-slate-200/80 dark:border-slate-800/80 bg-slate-50/50 dark:bg-slate-900/50 flex items-center justify-between">
+              <div className="p-3 rounded-xl border border-slate-200/80 dark:border-slate-800/80 bg-slate-50/50 dark:bg-slate-900/50 flex items-center justify-between">
                 <div className="flex items-center gap-3">
-                  <div className="p-2 rounded-lg bg-amber-500/10 text-amber-600 dark:text-amber-400">
+                  <div className="p-2 rounded-lg bg-teal-500/10 text-teal-600 dark:text-teal-400">
                     <Layers className="w-4 h-4" />
                   </div>
                   <div>

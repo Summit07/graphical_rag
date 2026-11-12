@@ -1,28 +1,46 @@
-# Graph RAG Platform (FastAPI + Next.js + Neo4j + LangGraph + LangSmith + RAGAS)
+# Graph RAG Platform (FastAPI + Next.js + Neo4j + LangGraph + OpenAI + Groq Failover + LangSmith + RAGAS)
 
 A production-ready, full-stack **Graph RAG (Retrieval-Augmented Generation)** application featuring:
-- **LangGraph Orchestration**: Stateful multi-actor workflow engine managing retrieval, routing, and generation.
+- **Multi-LLM Automated Failover**: Dual-engine integration supporting both **OpenAI** and **Groq**. If the primary provider hits a rate limit, quota exhaustion (out of tokens), or downtime, the system automatically falls back to the secondary LLM with zero downtime.
+- **LangGraph Orchestration**: Stateful multi-actor workflow engine managing retrieval, router conditions, primary LLM generation, automated failover execution, and response synthesis.
 - **FastAPI Backend**: Python 3.12 REST API with interactive Swagger UI at `/docs`.
-- **Next.js 14 Frontend**: Interactive UI with radiant color gradients, dark/light theme switching (`next-themes`), live knowledge graph explorer, and evaluation dashboard.
+- **Next.js 14 Frontend**: Interactive UI with radiant color gradients, dark/light theme switching (`next-themes`), live knowledge graph explorer, multi-LLM provider indicator, failover alert banners, and RAGAS evaluation dashboard.
 - **Neo4j Graph Database**: Entity-relationship knowledge graph storing nodes and relationships.
-- **LangSmith Observability**: End-to-end tracing across all LangGraph nodes, retrievers, and LLM completions.
-- **RAGAS Pipeline Evaluation**: Automated evaluation measuring Faithfulness, Answer Relevancy, Context Precision, and Context Recall.
+- **LangSmith Observability**: End-to-end tracing across all LangGraph nodes, retrievers, primary LLM attempts, failover spans, and RAGAS evaluators.
+- **RAGAS Pipeline Evaluation**: Automated evaluation measuring Faithfulness, Answer Relevancy, Context Precision, and Context Recall using either OpenAI or Groq.
 - **Docker Compose**: Lightweight multi-stage containerized setup connected via a custom Docker bridge network.
+
+---
+
+## ⚡ Multi-LLM Failover Architecture (OpenAI + Groq)
+
+In production RAG systems, relying on a single LLM provider risks service outages when quotas run out, rate limits (HTTP 429) hit, or upstream APIs experience transient downtime. 
+
+This platform implements **automated, transparent multi-provider failover**:
+- **Supported Providers**:
+  - **OpenAI** (default model: `gpt-4.1-mini` or `gpt-4o`)
+  - **Groq** ultra-low latency LPU inference (default model: `llama-3.3-70b-versatile` or `llama-3.1-8b-instant`)
+- **Configurable Routing**: Select your preferred primary engine (`PRIMARY_LLM_PROVIDER=openai` or `groq`) and toggle automated failover (`ENABLE_LLM_FALLBACK=true`).
+- **Zero Startup Halting**: If only one key is configured, the system operates seamlessly with that provider without blocking startup.
+- **LangSmith Trace Visibility**: Both the primary attempt and the failover execution are captured as observable spans in LangSmith, logging the exact error reason, token metrics, and latency.
 
 ---
 
 ## 🕸️ LangGraph Orchestration Framework
 
-The core Q&A pipeline is orchestrated by a compiled **LangGraph `StateGraph`** (`backend/workflow.py`). Rather than running an inflexible static script, LangGraph models the system as a stateful graph with conditional branching:
+The core Q&A pipeline is orchestrated by a compiled **LangGraph `StateGraph`** ([`backend/workflows/graph_rag.py`](file:///home/summit/Desktop/Python/rag/graphical_rag/backend/workflows/graph_rag.py)).
 
 ### State Machine Architecture
 ```mermaid
 graph TD;
     __start__([Start]):::startNode --> retrieve_facts[1. retrieve_facts];
-    retrieve_facts --> route_condition{Facts Found?};
-    route_condition -- "Yes (Facts > 0)" --> generate_answer[2A. generate_answer];
-    route_condition -- "No (Empty / Error)" --> handle_empty_facts[2B. handle_empty_facts];
-    generate_answer --> finalize_response[3. finalize_response];
+    retrieve_facts --> route_after_retrieval{Facts Found?};
+    route_after_retrieval -- "Yes (Facts > 0)" --> generate_answer_primary[2A. generate_answer_primary];
+    route_after_retrieval -- "No (Empty / Error)" --> handle_empty_facts[2B. handle_empty_facts];
+    generate_answer_primary --> route_after_primary{Primary Success?};
+    route_after_primary -- "Success" --> finalize_response[3. finalize_response];
+    route_after_primary -- "Out of Tokens / Rate Limited / Error" --> generate_answer_fallback[2C. generate_answer_fallback];
+    generate_answer_fallback --> finalize_response;
     handle_empty_facts --> finalize_response;
     finalize_response --> __end__([End]):::endNode;
 
@@ -33,13 +51,18 @@ graph TD;
 ### Workflow Nodes Breakdown:
 1. **`retrieve_facts`**: Queries Neo4j for node-relationship-node triples. Updates state with `facts`, `structured_facts`, and `facts_count`.
 2. **`route_after_retrieval` (Conditional Router)**:
-   - If relationships exist $\rightarrow$ transitions to `generate_answer`.
+   - If relationships exist $\rightarrow$ transitions to `generate_answer_primary`.
    - If graph is empty or error occurred $\rightarrow$ transitions to `handle_empty_facts`.
-3. **`generate_answer`**: Calls OpenAI with system prompt and retrieved graph context facts. Synthesizes an answer strictly grounded in the graph facts.
-4. **`handle_empty_facts` (Fallback)**: Gracefully produces a helpful message advising the user to populate the graph, avoiding unnecessary LLM token spend.
-5. **`finalize_response`**: Validates the answer, attaches execution trail (`workflow_steps`), and calculates total processing latency.
+3. **`generate_answer_primary`**: Calls the configured primary LLM (`OpenAI` or `Groq`). If successful, passes the answer to `finalize_response`. If a rate limit, quota error, or failure occurs, records the error and sets `primary_failed=True`.
+4. **`route_after_primary` (Failover Router)**:
+   - If primary succeeded $\rightarrow$ transitions to `finalize_response`.
+   - If primary failed and fallback is enabled $\rightarrow$ transitions to `generate_answer_fallback`.
+   - If fallback is disabled $\rightarrow$ transitions to `finalize_response` with error details.
+5. **`generate_answer_fallback`**: Calls the secondary LLM provider with the identical context facts and system instructions. Sets `fallback_triggered=True` and updates `llm_provider` and `model_used`.
+6. **`handle_empty_facts`**: Gracefully produces an informative message if the graph is empty, avoiding unnecessary LLM token spend.
+7. **`finalize_response`**: Validates the output, attaches the step trail (`workflow_steps`), records provider metadata, and logs completion metrics.
 
-> You can inspect the live Mermaid diagram via `GET /workflow/graph`.
+> You can inspect the live Mermaid diagram and node configuration via `GET http://localhost:8000/workflow/graph`.
 
 ---
 
@@ -67,14 +90,14 @@ graph TD;
                      │   │   Container: graphrag-backend        │   │
                      │   │   Port: 8000                         │   │
                      │   │   Engine: LangGraph StateGraph       │   │
-                     │   └─────────┬──────────────────┬─────────┘   │
-                     │             │                  │             │
-                     │             │ Bolt (7687)      │ HTTPS       │
-                     │             ▼                  ▼             │
-                     │   ┌──────────────────┐  ┌────────────────┐   │
-                     │   │   neo4j Database │  │   OpenAI API   │   │
-                     │   │   graphrag-neo4j │  │  (gpt-4.1-mini)│   │
-                     │   └──────────────────┘  └────────────────┘   │
+                     │   └─────┬──────────────┬──────────────┬──┘   │
+                     │         │              │              │      │
+                     │         │ Bolt (7687)  │ HTTPS        │ HTTPS│
+                     │         ▼              ▼              ▼      │
+                     │   ┌───────────┐  ┌───────────┐  ┌──────────┐ │
+                     │   │   neo4j   │  │  OpenAI   │  │   Groq   │ │
+                     │   │  Database │  │  Provider │  │ Provider │ │
+                     │   └───────────┘  └───────────┘  └──────────┘ │
                      └──────────────────────────────────────────────┘
                                      │
                                      ▼ Telemetry / Tracing
@@ -82,9 +105,10 @@ graph TD;
                      │        LangSmith Observability Cloud         │
                      │  - LangGraph Trace: [Graph RAG Pipeline]     │
                      │    ├── [Node] retrieve_facts                 │
-                     │    ├── [Node] generate_answer                │
+                     │    ├── [Node] generate_answer_primary        │
+                     │    ├── [Node] generate_answer_fallback       │
                      │    └── [Node] finalize_response              │
-                     │  - RAGAS Evaluator Traces (Auto-logged)      │
+                     │  - Multi-Provider RAGAS Evaluator Traces     │
                      └──────────────────────────────────────────────┘
 ```
 
@@ -92,11 +116,11 @@ graph TD;
 
 ## 🔍 LangSmith Observability & Tracing
 
-LangSmith provides full visibility into every stage of the LangGraph execution:
-1. **LangGraph State Tracking**: Every node execution (`retrieve_facts`, `generate_answer`, `finalize_response`) appears as an observable span in LangSmith with its exact state inputs and outputs.
-2. **Retriever Spans**: Neo4j Cypher queries, retrieval latency, and context facts are traced as retriever spans.
-3. **LLM Generation Spans**: Calls to OpenAI are wrapped via `langsmith.wrappers.wrap_openai`, logging prompt messages, token usage, latency, and completions.
-4. **Interactive Dashboard**: Inspect execution steps, latency bottlenecks, token consumption, and failure points in real time at [https://smith.langchain.com](https://smith.langchain.com).
+LangSmith provides full visibility into every stage of the pipeline:
+1. **LangGraph State Tracking**: Every node execution (`retrieve_facts`, `generate_answer_primary`, `generate_answer_fallback`, `finalize_response`) appears as an observable span in LangSmith with its inputs, state diffs, and outputs.
+2. **Failover Audit Trails**: If primary generation encounters an issue (e.g. `RateLimitError`), the failed attempt is recorded along with the exact root cause, followed immediately by the successful fallback span.
+3. **LLM Generation Spans**: Both OpenAI and Groq completions are wrapped via `langsmith.wrappers.wrap_openai`, capturing prompts, model name, token counts, latency, and completions.
+4. **Interactive Dashboard**: View real-time traces and latency waterfalls at [https://smith.langchain.com](https://smith.langchain.com).
 
 ### Enabling LangSmith
 Set the following variables in your `.env`:
@@ -111,13 +135,11 @@ LANGCHAIN_ENDPOINT=https://api.smith.langchain.com
 
 ## 📊 RAGAS Evaluation Framework
 
-**RAGAS** (Retrieval Augmented Generation Assessment) quantitatively evaluates the performance and groundedness of the pipeline:
+**RAGAS** (Retrieval Augmented Generation Assessment) quantitatively scores the groundedness and quality of the Graph RAG pipeline.
 
-> **Why LangGraph + LangSmith + RAGAS?**
-> * **LangGraph** orchestrates the **end-to-end multi-step workflow**.
-> * **LangSmith** gives you the trace to see **what went wrong at each node**.
-> * **RAGAS** gives you a **numeric score** for how good the RAG pipeline is.
-> * Since RAGAS is built on LangChain, **RAGAS evaluators automatically log their evaluation traces to LangSmith**.
+### Supported Evaluation Providers:
+- **OpenAI**: Evaluates using `ChatOpenAI` and `OpenAIEmbeddings`.
+- **Groq**: Evaluates using `ChatGroq` (`llama-3.3-70b-versatile`).
 
 ### Key Evaluation Metrics
 | Metric | Description | What It Measures |
@@ -130,17 +152,17 @@ LANGCHAIN_ENDPOINT=https://api.smith.langchain.com
 ### Running Evaluations
 
 #### Option 1: Via the Web UI
-Open the Next.js app at [http://localhost:3000](http://localhost:3000), click the **RAGAS Eval** tab, and click **Run RAGAS Evaluation**.
+Open the Next.js app at [http://localhost:3000](http://localhost:3000), select the **RAGAS Eval** tab, and click **Run RAGAS Evaluation**.
 
 #### Option 2: Via FastAPI Swagger UI
 Open [http://localhost:8000/docs](http://localhost:8000/docs) and execute:
-- `POST /eval/run` (Triggers RAGAS evaluation over benchmark test cases)
+- `POST /eval/run` (Triggers RAGAS evaluation; accepts optional `preferred_provider`: `"openai"` or `"groq"`)
 - `GET /eval/latest` (Retrieves cached evaluation report)
-- `GET /eval/benchmark` (Inspects the benchmark test dataset)
-- `GET /workflow/graph` (Inspects the LangGraph state machine structure)
+- `GET /eval/benchmark` (Inspects benchmark test cases)
+- `GET /workflow/graph` (Inspects the LangGraph state machine)
 
 #### Option 3: Via CLI Script
-Run from terminal:
+Run from your terminal:
 ```bash
 python backend/evaluate_ragas.py
 ```
@@ -154,10 +176,18 @@ Copy `.env.example` to `.env`:
 ```bash
 cp .env.example .env
 ```
-Update `.env` with your OpenAI and LangSmith keys:
+Update `.env` with your API keys:
 ```env
+# LLM Providers
 OPENAI_API_KEY=sk-proj-your_openai_api_key_here
 OPENAI_MODEL=gpt-4.1-mini
+
+GROQ_API_KEY=gsk_your_groq_api_key_here
+GROQ_MODEL=llama-3.3-70b-versatile
+
+# Routing & Failover
+PRIMARY_LLM_PROVIDER=openai
+ENABLE_LLM_FALLBACK=true
 
 # LangSmith Observability
 LANGCHAIN_TRACING_V2=true
@@ -181,10 +211,10 @@ docker compose ps
 
 | Service | Address | Description |
 | :--- | :--- | :--- |
-| **Next.js Web UI** | [http://localhost:3000](http://localhost:3000) | Full interactive Graph RAG dashboard + RAGAS evaluation view |
-| **FastAPI Swagger UI** | [http://localhost:8000/docs](http://localhost:8000/docs) | Interactive API documentation & evaluation endpoints |
+| **Next.js Web UI** | [http://localhost:3000](http://localhost:3000) | Full interactive Graph RAG dashboard, failover badges & RAGAS evaluation |
+| **FastAPI Swagger UI** | [http://localhost:8000/docs](http://localhost:8000/docs) | Interactive API documentation & endpoints |
 | **LangGraph Topology** | [http://localhost:8000/workflow/graph](http://localhost:8000/workflow/graph) | Mermaid flowchart and state machine nodes |
-| **FastAPI Health Check** | [http://localhost:8000/health](http://localhost:8000/health) | Backend, Neo4j, OpenAI, LangSmith & LangGraph diagnostic |
+| **FastAPI Health Check** | [http://localhost:8000/health](http://localhost:8000/health) | Backend, Neo4j, OpenAI, Groq, LangSmith & LangGraph diagnostic |
 | **Neo4j Browser UI** | [http://localhost:7474](http://localhost:7474) | Database visual explorer (User: `neo4j`, Password: `password`) |
 | **LangSmith Tracing** | [https://smith.langchain.com](https://smith.langchain.com) | Trace viewer, token telemetry, and evaluator logs |
 
@@ -196,7 +226,26 @@ To populate the local Neo4j database with sample knowledge graph facts:
 1. Open [http://localhost:7474](http://localhost:7474) in your browser.
 2. Sign in with username `neo4j` and password `password`.
 3. Paste the Cypher queries from [`graph.md`](file:///home/summit/Desktop/Python/rag/graphical_rag/graph.md) into the query editor and click **Run**.
-4. Refresh the facts in the frontend ([http://localhost:3000](http://localhost:3000)) or call `GET http://localhost:8000/facts`.
+4. Refresh facts in the frontend ([http://localhost:3000](http://localhost:3000)) or call `GET http://localhost:8000/facts`.
+
+---
+
+## 🧪 Testing Multi-LLM Failover
+
+To verify failover behavior:
+1. In `.env`, set:
+   ```env
+   PRIMARY_LLM_PROVIDER=openai
+   OPENAI_API_KEY=sk-proj-invalid_key_to_simulate_quota_exhaustion
+   GROQ_API_KEY=gsk_your_valid_groq_key
+   ENABLE_LLM_FALLBACK=true
+   ```
+2. Run a query in the UI or call `POST /ask`.
+3. Observe:
+   - The query succeeds seamlessly without throwing a 500 error.
+   - The response includes `fallback_triggered: true`, `llm_provider: "groq"`, and `model_used: "llama-3.3-70b-versatile"`.
+   - The workflow trail reports: `retrieve_facts` $\rightarrow$ `generate_answer_primary` $\rightarrow$ `generate_answer_fallback` $\rightarrow$ `finalize_response`.
+   - In LangSmith, both the primary error span and the successful fallback span are visible.
 
 ---
 
