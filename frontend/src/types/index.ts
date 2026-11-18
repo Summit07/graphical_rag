@@ -1,6 +1,8 @@
 export interface HealthResponse {
   status: "healthy" | "degraded" | string;
   neo4j_connected: boolean;
+  jev_enabled?: boolean;
+  typesafe_configured?: boolean;
   openai_configured: boolean;
   groq_configured: boolean;
   active_providers: string[];
@@ -13,6 +15,7 @@ export interface HealthResponse {
   neo4j_uri?: string | null;
   openai_model: string;
   groq_model: string;
+  jev_model?: string;
   missing_configurations: string[];
   message: string;
 }
@@ -44,6 +47,10 @@ export interface AskResponse {
   facts: string[];
   llm_provider: string;
   model_used: string;
+  deterministic?: boolean;
+  jev_decision?: "deterministic" | "insufficient" | "llm_synthesis" | string | null;
+  jev_confidence?: number | null;
+  tokens_spent?: number;
   fallback_triggered?: boolean;
   fallback_reason?: string | null;
   workflow_steps?: string[];
@@ -57,6 +64,7 @@ export interface WorkflowInfo {
   primary_provider?: string;
   fallback_provider?: string | null;
   fallback_enabled?: boolean;
+  jev_enabled?: boolean;
   mermaid_diagram: string;
 }
 

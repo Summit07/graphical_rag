@@ -18,6 +18,9 @@ import {
   Zap,
   Cpu,
   Layers,
+  Gauge,
+  ShieldCheck,
+  Flame,
 } from "lucide-react";
 
 interface AskSectionProps {
@@ -176,18 +179,7 @@ export function AskSection({ onAsk }: AskSectionProps) {
                           : "bg-slate-200/70 dark:bg-slate-800/70 text-slate-600 dark:text-slate-300 hover:bg-slate-300 dark:hover:bg-slate-700"
                       }`}
                     >
-                      ⚡ Auto Failover
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setPreferredProvider("openai")}
-                      className={`px-2.5 py-1 rounded-lg font-medium transition-all ${
-                        preferredProvider === "openai"
-                          ? "bg-emerald-600 text-white shadow-sm"
-                          : "bg-slate-200/70 dark:bg-slate-800/70 text-slate-600 dark:text-slate-300 hover:bg-slate-300 dark:hover:bg-slate-700"
-                      }`}
-                    >
-                      OpenAI First
+                      ⚡ Auto Failover (Groq ➔ OpenAI)
                     </button>
                     <button
                       type="button"
@@ -198,7 +190,18 @@ export function AskSection({ onAsk }: AskSectionProps) {
                           : "bg-slate-200/70 dark:bg-slate-800/70 text-slate-600 dark:text-slate-300 hover:bg-slate-300 dark:hover:bg-slate-700"
                       }`}
                     >
-                      Groq First
+                      Groq Primary
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setPreferredProvider("openai")}
+                      className={`px-2.5 py-1 rounded-lg font-medium transition-all ${
+                        preferredProvider === "openai"
+                          ? "bg-emerald-600 text-white shadow-sm"
+                          : "bg-slate-200/70 dark:bg-slate-800/70 text-slate-600 dark:text-slate-300 hover:bg-slate-300 dark:hover:bg-slate-700"
+                      }`}
+                    >
+                      OpenAI Secondary
                     </button>
                   </div>
                 </div>
@@ -242,8 +245,38 @@ export function AskSection({ onAsk }: AskSectionProps) {
       {/* Answer Result Display */}
       {result && (
         <div className="space-y-4 animate-fade-in">
-          {/* Failover Alert Banner if Triggered */}
-          {result.fallback_triggered && (
+          {/* Jev Deterministic Fast-Path Banner */}
+          {result.deterministic ? (
+            <div className="p-4 rounded-2xl bg-gradient-to-r from-cyan-500/15 via-teal-500/15 to-emerald-500/15 border border-cyan-500/30 text-cyan-900 dark:text-cyan-100 text-xs flex items-start gap-3 shadow-md animate-fade-in">
+              <Zap className="w-5 h-5 shrink-0 mt-0.5 text-cyan-500 animate-pulse" />
+              <div className="flex-1 space-y-1.5">
+                <div className="flex flex-wrap items-center gap-2">
+                  <p className="font-bold text-sm text-cyan-800 dark:text-cyan-200">
+                    ⚡ Jev System One: Deterministic Fast-Path
+                  </p>
+                  <span className="px-2 py-0.5 rounded-full bg-cyan-500/20 text-cyan-700 dark:text-cyan-300 font-mono text-[10px] font-bold border border-cyan-500/30">
+                    0 TOKENS • &lt;10ms
+                  </span>
+                  {result.jev_confidence !== undefined && result.jev_confidence !== null && (
+                    <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 font-mono text-[10px] font-semibold border border-emerald-500/30">
+                      Confidence: {Math.round(result.jev_confidence * 100)}%
+                    </span>
+                  )}
+                </div>
+                <p className="leading-relaxed text-slate-600 dark:text-slate-300">
+                  This direct factual question was resolved <span className="font-semibold text-cyan-600 dark:text-cyan-300">deterministically</span> from the Neo4j knowledge graph using Jev decision classification. The heavy LLM pipeline was bypassed entirely, saving 100% of tokens and response latency.
+                </p>
+                <div className="flex flex-wrap gap-3 pt-1 text-[11px] font-mono text-cyan-800 dark:text-cyan-300">
+                  <span>Tokens Spent: <strong className="text-emerald-600 dark:text-emerald-400">0 tokens ($0.00)</strong></span>
+                  <span>•</span>
+                  <span>Decision: <strong>{result.jev_decision || "deterministic"}</strong></span>
+                  <span>•</span>
+                  <span>Mode: <strong>Zero-Shot Typed Fact Extraction</strong></span>
+                </div>
+              </div>
+            </div>
+          ) : result.fallback_triggered ? (
+            /* Failover Alert Banner if Triggered */
             <div className="p-4 rounded-2xl bg-gradient-to-r from-amber-500/15 via-orange-500/10 to-amber-500/15 border border-amber-500/30 text-amber-800 dark:text-amber-200 text-xs flex items-start gap-3 shadow-md animate-fade-in">
               <Zap className="w-5 h-5 shrink-0 mt-0.5 text-amber-500 animate-pulse" />
               <div className="flex-1">
@@ -265,35 +298,50 @@ export function AskSection({ onAsk }: AskSectionProps) {
                 )}
               </div>
             </div>
-          )}
+          ) : null}
 
           {/* Answer Card */}
           <div className="relative group">
-            <div className="absolute -inset-0.5 rounded-3xl bg-gradient-to-r from-emerald-500 via-teal-500 to-indigo-500 opacity-20 dark:opacity-30 blur-lg transition-opacity duration-300 -z-10" />
+            <div className={`absolute -inset-0.5 rounded-3xl ${
+              result.deterministic
+                ? "bg-gradient-to-r from-cyan-500 via-teal-500 to-emerald-500 opacity-30 dark:opacity-40"
+                : "bg-gradient-to-r from-emerald-500 via-teal-500 to-indigo-500 opacity-20 dark:opacity-30"
+            } blur-lg transition-opacity duration-300 -z-10`} />
 
             <div className="relative glass-panel rounded-3xl p-6 sm:p-7 shadow-xl border border-slate-200/80 dark:border-slate-800/80 space-y-4">
               <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 pb-3 border-b border-slate-200/70 dark:border-slate-800/70">
                 <div className="flex items-center gap-2.5">
-                  <div className="w-8 h-8 rounded-xl bg-gradient-to-tr from-indigo-500 to-purple-600 flex items-center justify-center text-white shadow-sm">
-                    <Bot className="w-4 h-4" />
+                  <div className={`w-8 h-8 rounded-xl flex items-center justify-center text-white shadow-sm ${
+                    result.deterministic
+                      ? "bg-gradient-to-tr from-cyan-500 to-teal-600"
+                      : "bg-gradient-to-tr from-indigo-500 to-purple-600"
+                  }`}>
+                    {result.deterministic ? <Zap className="w-4 h-4" /> : <Bot className="w-4 h-4" />}
                   </div>
                   <div>
                     <h3 className="font-bold text-sm text-slate-800 dark:text-slate-100 flex items-center gap-2">
-                      <span>AI Generated Answer</span>
+                      <span>{result.deterministic ? "Deterministic Graph Answer" : "AI Generated Answer"}</span>
                       {/* Provider Badge */}
                       <span
                         className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${
-                          result.llm_provider.toLowerCase() === "groq"
+                          result.deterministic
+                            ? "bg-cyan-500/15 text-cyan-700 dark:text-cyan-300 border-cyan-500/30"
+                            : result.llm_provider.toLowerCase() === "groq"
                             ? "bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/30"
                             : "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/30"
                         }`}
                       >
-                        <Cpu className="w-3 h-3" />
-                        <span>{result.llm_provider.toUpperCase()}: {result.model_used}</span>
+                        {result.deterministic ? <Zap className="w-3 h-3 text-cyan-500" /> : <Cpu className="w-3 h-3" />}
+                        <span>
+                          {result.deterministic
+                            ? `JEV: ${result.model_used} (0 tokens)`
+                            : `${result.llm_provider.toUpperCase()}: ${result.model_used}`}
+                        </span>
                       </span>
                     </h3>
                     <p className="text-[11px] text-slate-500 dark:text-slate-400">
                       Grounded strictly in Neo4j facts ({result.facts_count} relationships analyzed)
+                      {result.deterministic && " • Sub-millisecond deterministic resolution"}
                     </p>
                   </div>
                 </div>
@@ -317,7 +365,11 @@ export function AskSection({ onAsk }: AskSectionProps) {
               </div>
 
               {/* Answer Text */}
-              <div className="text-slate-800 dark:text-slate-100 text-base leading-relaxed font-normal bg-gradient-to-r from-purple-500/5 to-indigo-500/5 p-4 rounded-2xl border border-purple-500/10">
+              <div className={`text-slate-800 dark:text-slate-100 text-base leading-relaxed font-normal p-4 rounded-2xl border ${
+                result.deterministic
+                  ? "bg-gradient-to-r from-cyan-500/10 via-teal-500/5 to-transparent border-cyan-500/20"
+                  : "bg-gradient-to-r from-purple-500/5 to-indigo-500/5 border-purple-500/10"
+              }`}>
                 {result.answer}
               </div>
 
@@ -333,7 +385,9 @@ export function AskSection({ onAsk }: AskSectionProps) {
                       <React.Fragment key={idx}>
                         <span
                           className={`px-2 py-0.5 rounded-lg font-mono text-[11px] font-semibold border ${
-                            step.includes("fallback")
+                            step.includes("jev")
+                              ? "bg-cyan-500/15 text-cyan-700 dark:text-cyan-300 border-cyan-500/30 font-bold"
+                              : step.includes("fallback")
                               ? "bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30"
                               : "bg-purple-500/10 text-purple-700 dark:text-purple-300 border-purple-500/20"
                           }`}

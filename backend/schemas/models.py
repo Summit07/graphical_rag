@@ -72,8 +72,12 @@ class AskResponse(BaseModel):
             "Phone Case -[SOLD_BY]-> Seller ABC",
         ],
     )
-    llm_provider: str = Field(..., description="Provider that generated the answer ('openai' or 'groq')", example="openai")
-    model_used: str = Field(..., description="Model name used to generate the answer", example="gpt-4.1-mini")
+    llm_provider: str = Field(..., description="Provider that generated the answer ('jev', 'openai' or 'groq')", example="jev")
+    model_used: str = Field(..., description="Model name used to generate the answer", example="jev-system-one")
+    deterministic: bool = Field(default=False, description="Whether the answer was deterministically extracted via Jev (0 LLM tokens, <10ms)", example=True)
+    jev_decision: Optional[str] = Field(default=None, description="Jev decision type ('deterministic', 'insufficient', or 'llm_synthesis')", example="deterministic")
+    jev_confidence: Optional[float] = Field(default=None, description="Jev confidence score between 0.0 and 1.0", example=0.99)
+    tokens_spent: int = Field(default=0, description="Total LLM tokens spent to produce this answer", example=0)
     fallback_triggered: bool = Field(default=False, description="Whether automated failover was triggered (e.g. rate limit / out of tokens)", example=False)
     fallback_reason: Optional[str] = Field(None, description="Reason for failover if triggered", example="OpenAI RateLimitError: Quota exceeded")
     workflow_steps: List[str] = Field(
@@ -145,27 +149,35 @@ class EvaluationResponse(BaseModel):
 
 
 class WorkflowInfoResponse(BaseModel):
-    """Metadata and Mermaid diagram of the LangGraph state machine with multi-LLM failover."""
+    """Metadata and Mermaid diagram of the LangGraph state machine with multi-LLM failover and Jev deterministic fast-path."""
     orchestrator: str = Field(..., example="LangGraph StateGraph")
     nodes: List[str] = Field(
         ...,
-        example=["retrieve_facts", "handle_empty_facts", "generate_answer_primary", "generate_answer_fallback", "finalize_response"],
+        example=[
+            "retrieve_facts",
+            "evaluate_with_jev",
+            "answer_deterministic_jev",
+            "handle_empty_facts",
+            "generate_answer_primary",
+            "generate_answer_fallback",
+            "finalize_response",
+        ],
     )
     routing_rules: List[str] = Field(
         ...,
         example=[
-            "START -> retrieve_facts",
-            "retrieve_facts -> if facts present -> generate_answer_primary",
-            "retrieve_facts -> if empty facts -> handle_empty_facts",
-            "generate_answer_primary -> if primary success -> finalize_response",
-            "generate_answer_primary -> if primary out of tokens / error -> generate_answer_fallback",
-            "generate_answer_fallback -> finalize_response -> END",
-            "handle_empty_facts -> finalize_response -> END",
+            "START -> retrieve_facts -> evaluate_with_jev",
+            "evaluate_with_jev -> if deterministic (Jev high-confidence) -> answer_deterministic_jev (0 tokens, <10ms) -> finalize_response -> END",
+            "evaluate_with_jev -> if empty/insufficient facts -> handle_empty_facts -> finalize_response -> END",
+            "evaluate_with_jev -> if llm_synthesis -> generate_answer_primary",
+            "generate_answer_primary -> if primary success -> finalize_response -> END",
+            "generate_answer_primary -> if primary out of tokens / error -> generate_answer_fallback -> finalize_response -> END",
         ],
     )
     primary_provider: str = Field(..., example="openai")
     fallback_provider: Optional[str] = Field(None, example="groq")
     fallback_enabled: bool = Field(..., example=True)
+    jev_enabled: bool = Field(default=True, description="Whether Jev deterministic fast-path decision engine is active", example=True)
     mermaid_diagram: str = Field(
         ...,
         description="Mermaid diagram representing the LangGraph workflow topology",
@@ -173,13 +185,15 @@ class WorkflowInfoResponse(BaseModel):
 
 
 class HealthResponse(BaseModel):
-    """Health check status of the backend, Neo4j, OpenAI, Groq, LangSmith, and LangGraph."""
+    """Health check status of the backend, Neo4j, Jev, OpenAI, Groq, LangSmith, and LangGraph."""
     status: str = Field(..., example="healthy")
     neo4j_connected: bool = Field(..., example=True)
+    jev_enabled: bool = Field(default=True, description="Whether Jev System One decision engine is active", example=True)
+    typesafe_configured: bool = Field(default=False, description="Whether TypeSafe API key is configured", example=True)
     openai_configured: bool = Field(..., example=True)
     groq_configured: bool = Field(..., example=True)
-    active_providers: List[str] = Field(default_factory=list, example=["openai", "groq"])
-    primary_provider: str = Field(..., example="openai")
+    active_providers: List[str] = Field(default_factory=list, example=["jev", "groq", "openai"])
+    primary_provider: str = Field(..., example="groq")
     fallback_enabled: bool = Field(..., example=True)
     langsmith_tracing: bool = Field(..., description="Whether LangSmith observability is active", example=True)
     langsmith_project: str = Field(..., example="graph-rag-system")
@@ -187,6 +201,7 @@ class HealthResponse(BaseModel):
     ragas_available: bool = Field(..., description="Whether RAGAS evaluation module is installed and available", example=True)
     neo4j_uri: Optional[str] = Field(None, example="neo4j+s://xxx.databases.neo4j.io")
     openai_model: str = Field(..., example="gpt-4.1-mini")
-    groq_model: str = Field(..., example="llama-3.3-70b-versatile")
+    groq_model: str = Field(..., example="qwen/qwen3.8-27b")
+    jev_model: str = Field(default="jev-latest", example="jev-latest")
     missing_configurations: List[str] = Field(default_factory=list, example=[])
-    message: str = Field(..., example="Graph RAG API is operational with OpenAI + Groq multi-LLM failover.")
+    message: str = Field(..., example="Graph RAG API is operational with Jev deterministic decision engine + OpenAI/Groq failover.")

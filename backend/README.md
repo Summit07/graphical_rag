@@ -31,7 +31,8 @@ backend/
 │   └── models.py                # AskRequest, AskResponse, HealthResponse, FactsResponse, etc.
 │
 ├── services/                    # Business logic & LLM services
-│   ├── __init__.py              # Re-exports LLM & RAG services
+│   ├── __init__.py              # Re-exports LLM, RAG & Jev services
+│   ├── jev_service.py           # Jev System One decision engine & TypeSafe API integration
 │   ├── llm_service.py           # OpenAI & Groq client initialization, completions & LangSmith wrapping
 │   └── rag_service.py           # Graph RAG pipeline execution & response synthesis
 │
@@ -106,22 +107,31 @@ uvicorn main:app --reload --port 8000
 
 ---
 
-## ⚡ Multi-LLM Failover Architecture
+## ⚡ Jev Deterministic Decision Engine & Multi-LLM Failover Architecture
 
-If the primary LLM runs out of tokens, encounters a rate limit (HTTP 429), or is temporarily down, the request automatically falls over to the secondary provider without failing the user's request.
+To minimize token spend and response latency, the pipeline features a dual-engine architecture:
+- **Jev System One Fast-Path**: Direct factual queries matching 1-hop and 2-hop graph relations are answered deterministically in **<10ms** with **0 LLM tokens spent**.
+- **Generative LLMs (OpenAI + Groq Failover)**: Open-ended questions requiring narrative synthesis or cross-domain reasoning are routed to the primary LLM (OpenAI or Groq), with automated failover if quotas or token limits are reached.
 
 ### LangGraph State Machine Workflow
 ```mermaid
 graph TD;
-    START --> retrieve_facts[retrieve_facts];
-    retrieve_facts --> route_after_retrieval{Facts Found?};
-    route_after_retrieval -- "Facts > 0" --> generate_answer_primary[generate_answer_primary];
-    route_after_retrieval -- "Facts == 0" --> handle_empty_facts[handle_empty_facts];
-    generate_answer_primary --> route_after_primary{Primary Success?};
-    route_after_primary -- "Success" --> finalize_response[finalize_response];
-    route_after_primary -- "Out of Tokens / Error" --> generate_answer_fallback[generate_answer_fallback];
-    generate_answer_fallback --> finalize_response;
+    START --> retrieve_facts[1. retrieve_facts];
+    retrieve_facts --> evaluate_with_jev[2. evaluate_with_jev];
+    evaluate_with_jev --> route_after_jev{Jev Decision?};
+    
+    route_after_jev -- "Deterministic (Confidence >= 0.75)" --> answer_deterministic_jev[3A. answer_deterministic_jev<br/>0 tokens, <10ms];
+    route_after_jev -- "Insufficient / Empty Facts" --> handle_empty_facts[3B. handle_empty_facts];
+    route_after_jev -- "LLM Synthesis" --> generate_answer_primary[3C. generate_answer_primary];
+    
+    answer_deterministic_jev --> finalize_response[4. finalize_response];
     handle_empty_facts --> finalize_response;
+    
+    generate_answer_primary --> route_after_primary{Primary Success?};
+    route_after_primary -- "Success" --> finalize_response;
+    route_after_primary -- "Out of Tokens / Error" --> generate_answer_fallback[3D. generate_answer_fallback];
+    generate_answer_fallback --> finalize_response;
+    
     finalize_response --> END;
 ```
 

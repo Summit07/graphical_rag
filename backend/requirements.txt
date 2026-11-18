@@ -12,5 +12,6 @@ langchain>=0.3.0
 langchain-community>=0.3.0,<0.4
 langchain-openai>=0.2.0
 langchain-groq>=0.1.0
+typesafe-sdk>=0.7.0
 datasets>=2.19.0
 pandas>=2.0.0

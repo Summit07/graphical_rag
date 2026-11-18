@@ -8,12 +8,20 @@ from typing import Any, Dict, List, Optional
 
 from datasets import Dataset
 from ragas import evaluate
-from ragas.metrics.collections import (
-    answer_relevancy,
-    context_precision,
-    context_recall,
-    faithfulness,
-)
+
+# Import pre-initialized metric instances for LangChain LLM & Embeddings evaluation
+try:
+    from ragas.metrics._answer_relevance import answer_relevancy
+    from ragas.metrics._context_precision import context_precision
+    from ragas.metrics._context_recall import context_recall
+    from ragas.metrics._faithfulness import faithfulness
+except ImportError:
+    from ragas.metrics import (
+        answer_relevancy,
+        context_precision,
+        context_recall,
+        faithfulness,
+    )
 
 logger = logging.getLogger(__name__)
 
@@ -125,7 +133,23 @@ def run_ragas_evaluation(
 
     # Step 3: Configure Evaluator Models (Traced via LangSmith automatically)
     evaluator_embeddings = None
-    if settings.has_openai():
+    # Determine whether Groq should be used for evaluation
+    use_groq = (
+        (preferred_provider == "groq" and settings.has_groq())
+        or (preferred_provider is None and settings.PRIMARY_LLM_PROVIDER == "groq" and settings.has_groq())
+        or (not settings.has_openai() and settings.has_groq())
+    )
+
+    if use_groq:
+        from langchain_groq import ChatGroq
+        evaluator_llm = ChatGroq(
+            model=settings.GROQ_MODEL,
+            api_key=settings.GROQ_API_KEY,
+            temperature=0,
+        )
+        # Without OpenAI embeddings, evaluate LLM-based metrics (Faithfulness & Context Recall)
+        metrics = [faithfulness, context_recall]
+    elif settings.has_openai():
         from langchain_openai import ChatOpenAI, OpenAIEmbeddings
         evaluator_llm = ChatOpenAI(
             model=settings.OPENAI_MODEL,
@@ -136,17 +160,8 @@ def run_ragas_evaluation(
             api_key=settings.OPENAI_API_KEY,
         )
         metrics = [faithfulness, answer_relevancy, context_precision, context_recall]
-    elif settings.has_groq():
-        from langchain_groq import ChatGroq
-        evaluator_llm = ChatGroq(
-            model=settings.GROQ_MODEL,
-            api_key=settings.GROQ_API_KEY,
-            temperature=0,
-        )
-        # Without OpenAI embeddings, evaluate LLM-only metrics
-        metrics = [faithfulness, context_recall]
     else:
-        raise ValueError("Neither OpenAI nor Groq API keys are available for RAGAS evaluation.")
+        raise ValueError("Neither Groq nor OpenAI API keys are available for RAGAS evaluation.")
 
     start_time = time.time()
     # Step 4: Run RAGAS evaluate

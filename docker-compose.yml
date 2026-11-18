@@ -42,9 +42,14 @@ services:
       - OPENAI_API_KEY=${OPENAI_API_KEY:-}
       - OPENAI_MODEL=${OPENAI_MODEL:-gpt-4.1-mini}
       - GROQ_API_KEY=${GROQ_API_KEY:-}
-      - GROQ_MODEL=${GROQ_MODEL:-llama-3.3-70b-versatile}
-      - PRIMARY_LLM_PROVIDER=${PRIMARY_LLM_PROVIDER:-openai}
+      - GROQ_MODEL=${GROQ_MODEL:-qwen/qwen3.8-27b}
+      - PRIMARY_LLM_PROVIDER=${PRIMARY_LLM_PROVIDER:-groq}
       - ENABLE_LLM_FALLBACK=${ENABLE_LLM_FALLBACK:-true}
+      # Jev System One Decision Engine (Deterministic Fast-Path)
+      - ENABLE_JEV_DETERMINISTIC=${ENABLE_JEV_DETERMINISTIC:-true}
+      - JEV_CONFIDENCE_THRESHOLD=${JEV_CONFIDENCE_THRESHOLD:-0.75}
+      - JEV_MODEL=${JEV_MODEL:-jev-latest}
+      - TYPESAFE_API_KEY=${TYPESAFE_API_KEY:-}
       # LangSmith Observability & Tracing
       - LANGCHAIN_TRACING_V2=${LANGCHAIN_TRACING_V2:-false}
       - LANGCHAIN_API_KEY=${LANGCHAIN_API_KEY:-}

@@ -27,9 +27,11 @@ def root():
         "health_check": "/health",
         "frameworks": {
             "orchestrator": "LangGraph (StateGraph)",
+            "decision_engine": "Jev (TypeSafe System One deterministic fast-path)",
+            "jev_enabled": settings.is_jev_enabled(),
             "llm_providers": active_providers,
             "primary_llm": settings.PRIMARY_LLM_PROVIDER,
-            "failover_enabled": settings.ENABLE_LLM_FALLBACK and len(active_providers) > 1,
+            "failover_enabled": settings.ENABLE_LLM_FALLBACK and len([p for p in active_providers if p != "jev"]) > 1,
             "observability": "LangSmith",
             "evaluation": "RAGAS",
         },
@@ -65,6 +67,8 @@ def health_check():
     return HealthResponse(
         status="healthy" if is_healthy else "degraded",
         neo4j_connected=neo4j_connected,
+        jev_enabled=settings.is_jev_enabled(),
+        typesafe_configured=settings.has_typesafe(),
         openai_configured=settings.has_openai(),
         groq_configured=settings.has_groq(),
         active_providers=active_providers,
@@ -77,9 +81,10 @@ def health_check():
         neo4j_uri=settings.NEO4J_URI if settings.NEO4J_URI else None,
         openai_model=settings.OPENAI_MODEL,
         groq_model=settings.GROQ_MODEL,
+        jev_model=settings.JEV_MODEL,
         missing_configurations=missing,
         message=(
-            f"Graph RAG API is operational with providers: {active_providers} and multi-LLM failover."
+            f"Graph RAG API is operational with Jev deterministic decision engine + LLM providers: {active_providers}."
             if is_healthy
             else f"API running but incomplete setup. Missing: {missing or 'Neo4j connection failed'}"
         ),

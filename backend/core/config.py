@@ -29,10 +29,16 @@ class Settings:
 
     # Groq Configuration
     GROQ_API_KEY: Optional[str] = os.getenv("GROQ_API_KEY")
-    GROQ_MODEL: str = os.getenv("GROQ_MODEL", "llama-3.3-70b-versatile")
+    GROQ_MODEL: str = os.getenv("GROQ_MODEL", "qwen/qwen3.8-27b")
+
+    # TypeSafe Jev (System One Deterministic Decision Model) Configuration
+    TYPESAFE_API_KEY: Optional[str] = os.getenv("TYPESAFE_API_KEY")
+    JEV_MODEL: str = os.getenv("JEV_MODEL", "jev-latest")
+    ENABLE_JEV_DETERMINISTIC: bool = os.getenv("ENABLE_JEV_DETERMINISTIC", "true").lower() in ("true", "1", "yes")
+    JEV_CONFIDENCE_THRESHOLD: float = float(os.getenv("JEV_CONFIDENCE_THRESHOLD", "0.75"))
 
     # Multi-Provider Routing & Failover Configuration
-    PRIMARY_LLM_PROVIDER: str = os.getenv("PRIMARY_LLM_PROVIDER", "openai").lower()
+    PRIMARY_LLM_PROVIDER: str = os.getenv("PRIMARY_LLM_PROVIDER", "groq").lower()
     ENABLE_LLM_FALLBACK: bool = os.getenv("ENABLE_LLM_FALLBACK", "true").lower() in ("true", "1", "yes")
 
     # LangSmith Observability Configuration
@@ -64,6 +70,10 @@ class Settings:
         if self.GROQ_API_KEY:
             os.environ["GROQ_API_KEY"] = self.GROQ_API_KEY
 
+        # Propagate TypeSafe API key to environment for typesafe-sdk
+        if self.TYPESAFE_API_KEY:
+            os.environ["TYPESAFE_API_KEY"] = self.TYPESAFE_API_KEY
+
     def is_langsmith_enabled(self) -> bool:
         return self.LANGCHAIN_TRACING_V2.lower() in ("true", "1", "yes") and bool(self.LANGCHAIN_API_KEY)
 
@@ -73,8 +83,16 @@ class Settings:
     def has_groq(self) -> bool:
         return bool(self.GROQ_API_KEY and not self.GROQ_API_KEY.startswith("your_"))
 
+    def has_typesafe(self) -> bool:
+        return bool(self.TYPESAFE_API_KEY and not self.TYPESAFE_API_KEY.startswith("your_"))
+
+    def is_jev_enabled(self) -> bool:
+        return self.ENABLE_JEV_DETERMINISTIC
+
     def get_active_providers(self) -> List[str]:
         providers = []
+        if self.is_jev_enabled():
+            providers.append("jev")
         if self.has_openai():
             providers.append("openai")
         if self.has_groq():

@@ -107,6 +107,32 @@ export function StatusModal({
                 </div>
               </div>
 
+              {/* Jev System One Decision Engine Card */}
+              <div className="p-3 rounded-xl border border-slate-200/80 dark:border-slate-800/80 bg-slate-50/50 dark:bg-slate-900/50 flex items-center justify-between">
+                <div className="flex items-center gap-3">
+                  <div className="p-2 rounded-lg bg-cyan-500/10 text-cyan-600 dark:text-cyan-400">
+                    <Zap className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <h4 className="text-xs font-semibold">Jev Decision Engine (System One)</h4>
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                      Deterministic Fast-Path • 0 Tokens • {health?.typesafe_configured ? "TypeSafe API Cloud" : "Local Engine"}
+                    </p>
+                  </div>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  {health?.jev_enabled ? (
+                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-medium bg-cyan-500/10 text-cyan-600 dark:text-cyan-400 border border-cyan-500/20">
+                      <CheckCircle2 className="w-3 h-3" /> Active
+                    </span>
+                  ) : (
+                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-medium bg-slate-500/10 text-slate-600 dark:text-slate-400 border border-slate-500/20">
+                      Disabled
+                    </span>
+                  )}
+                </div>
+              </div>
+
               {/* OpenAI Status Card */}
               <div className="p-3 rounded-xl border border-slate-200/80 dark:border-slate-800/80 bg-slate-50/50 dark:bg-slate-900/50 flex items-center justify-between">
                 <div className="flex items-center gap-3">
@@ -142,7 +168,7 @@ export function StatusModal({
                   <div>
                     <h4 className="text-xs font-semibold">Groq Provider</h4>
                     <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                      Model: {health?.groq_model || "llama-3.3-70b-versatile"}
+                      Model: {health?.groq_model || "qwen/qwen3.8-27b"}
                     </p>
                   </div>
                 </div>
