@@ -187,10 +187,31 @@ class WorkflowInfoResponse(BaseModel):
     )
 
 
+class RateLimitStatusResponse(BaseModel):
+    """Client rate limit and ban status."""
+    backend: str = Field(..., example="redis")
+    client_ip: str = Field(..., example="127.0.0.1")
+    requests_last_1s: int = Field(..., example=2)
+    requests_last_60s: int = Field(..., example=15)
+    is_banned: bool = Field(..., example=False)
+    ban_remaining_seconds: int = Field(..., example=0)
+    limits: Dict[str, Any] = Field(
+        default_factory=dict,
+        example={
+            "rule_1_per_sec": 5,
+            "rule_1_ban_duration_mins": 30,
+            "rule_2_per_min": 250,
+            "rule_2_ban_duration_mins": 40,
+        },
+    )
+
+
 class HealthResponse(BaseModel):
-    """Health check status of the backend, Neo4j, Jev, OpenAI, Groq, LangSmith, and LangGraph."""
+    """Health check status of the backend, Neo4j, Jev, OpenAI, Groq, LangSmith, Redis, and LangGraph."""
     status: str = Field(..., example="healthy")
     neo4j_connected: bool = Field(..., example=True)
+    redis_connected: bool = Field(default=False, description="Whether Redis is connected for rate limiting", example=True)
+    rate_limiting_enabled: bool = Field(default=True, description="Whether rate limiting is active", example=True)
     jev_enabled: bool = Field(default=True, description="Whether Jev System One decision engine is active", example=True)
     typesafe_configured: bool = Field(default=False, description="Whether TypeSafe API key is configured", example=True)
     openai_configured: bool = Field(..., example=True)

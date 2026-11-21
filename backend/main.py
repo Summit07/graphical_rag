@@ -16,10 +16,14 @@ try:
     from backend.api.router import api_router
     from backend.core.config import get_settings
     from backend.database.neo4j import close_neo4j_driver, get_neo4j_driver
+    from backend.middleware.rate_limit import RateLimitMiddleware
+    from backend.services.rate_limiter import get_rate_limiter
 except ImportError:
     from api.router import api_router
     from core.config import get_settings
     from database.neo4j import close_neo4j_driver, get_neo4j_driver
+    from middleware.rate_limit import RateLimitMiddleware
+    from services.rate_limiter import get_rate_limiter
 
 settings = get_settings()
 
@@ -57,6 +61,15 @@ async def lifespan(app: FastAPI):
         print(f"[INFO] 🔍 LangSmith tracing ACTIVE for project: {settings.LANGCHAIN_PROJECT}")
     else:
         print("[INFO] LangSmith tracing disabled. Set LANGCHAIN_TRACING_V2=true and LANGCHAIN_API_KEY to enable.")
+
+    # Rate Limiting & Ban Service Initialization
+    limiter = get_rate_limiter()
+    if settings.is_rate_limiting_enabled():
+        mode = "Redis Distributed Store" if limiter.is_connected() else "In-Memory Fallback Store"
+        print(
+            f"[INFO] 🛡️ Rate Limiting ACTIVE ({mode}): "
+            f"Limit 5 req/sec (30m ban) • Limit 250 req/min (40m ban) • TTL auto-recovery"
+        )
 
     yield
 
@@ -103,6 +116,9 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+# Enforce Redis-backed sliding-window rate limits and automated temporary bans
+app.add_middleware(RateLimitMiddleware)
 
 # Include all modular API endpoints
 app.include_router(api_router)

@@ -3,6 +3,7 @@
 A production-ready, full-stack **Graph RAG (Retrieval-Augmented Generation)** application combining knowledge graphs with deterministic decision models, modern LLM orchestration, automated multi-provider failover, and end-to-end observability:
 
 - **⚡ Jev Deterministic Decision Engine (TypeSafe AI System One)**: High-performance deterministic fast-path. Direct factual questions matching graph entities and relations are resolved deterministically in **<10ms** with **0 LLM tokens spent** and **0 hallucination risk**. Complex or narrative questions automatically route to the generative LLM pipeline.
+- **🛡️ Redis Sliding-Window Rate Limiter & Auto-Ban**: Enterprise-grade dual-window protection against API flooding and abuse. Max 5 req/sec (violators banned for 30 min / 1800s TTL) and max 250 req/min (violators banned for 40 min / 2400s TTL). Leverages Redis key TTLs for automatic self-unbanning without manual intervention.
 - **🔄 Multi-LLM Automated Failover**: Dual-engine integration supporting both **OpenAI** and **Groq**. If the primary provider encounters token exhaustion, rate limits (HTTP 429), or an outage, the system automatically switches to the alternative provider without interrupting the user.
 - **🕸️ LangGraph StateGraph Orchestration**: Stateful workflow engine managing Neo4j fact retrieval, Jev System One decision classification, deterministic fast-path execution, conditional routing, primary LLM generation, failover execution, and response synthesis.
 - **FastAPI Modular Backend**: Python 3.12 REST API organized into purpose-driven folders (`api`, `core`, `database`, `schemas`, `services`, `workflows`, `evaluation`, `scripts`) with interactive Swagger UI at `/docs`.
@@ -404,6 +405,35 @@ To verify failover behavior:
    - The response includes `fallback_triggered: true`, `llm_provider: "groq"`, and `model_used: "llama-3.3-70b-versatile"`.
    - The workflow trail reports: `retrieve_facts` $\rightarrow$ `generate_answer_primary` $\rightarrow$ `generate_answer_fallback` $\rightarrow$ `finalize_response`.
    - In LangSmith, both the primary error span and the successful fallback span are visible.
+
+---
+
+## 🛡️ Redis Sliding-Window Rate Limiting & Automated Ban System
+
+To protect against scraping, flooding, and token exhaustion attacks, the FastAPI backend includes a Redis-backed sliding-window rate limiter:
+
+### Rate Limiting & Ban Thresholds
+- **Evaluation Endpoint (`/eval/run`)**: Maximum **1 request/second**. Exceeding this triggers an immediate **50-minute IP ban** (3000-second Redis TTL).
+- **Burst Rule (Per-Second)**: Maximum **5 requests/second**. Exceeding this triggers an immediate **30-minute IP ban** (1800-second Redis TTL).
+- **Volume Rule (Per-Minute)**: Maximum **250 requests/minute**. Exceeding this triggers an immediate **40-minute IP ban** (2400-second Redis TTL).
+- **Self-Healing TTL Expiration**: Bans are stored with an active TTL in Redis (`rate_limit:ban:<client_ip>`). Once the timer expires, the ban is automatically evicted, and user requests are immediately admitted again without administrative action.
+- **Fail-Safe In-Memory Fallback**: If Redis is unreachable, the system automatically falls back to an in-memory sliding window using Python's `collections.deque` and locks.
+
+### Response on Ban (HTTP 429)
+```json
+{
+  "error": "rate_limit_banned",
+  "message": "Client IP has been temporarily banned due to exceeding rate limit: 5 requests per second.",
+  "reason": "Exceeded 5 req/s limit (5 requests in 1.0s window)",
+  "retry_after_seconds": 1800,
+  "banned_until": "2026-11-21T15:00:00Z"
+}
+```
+**Headers included:**
+- `Retry-After: 1800`
+- `X-RateLimit-Banned: true`
+- `X-RateLimit-Limit-Second: 5`
+- `X-RateLimit-Limit-Minute: 250`
 
 ---
 

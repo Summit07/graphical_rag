@@ -13,28 +13,33 @@ backend/
 ├── api/                         # API routers and endpoints
 │   ├── __init__.py              # Re-exports unified api_router
 │   ├── router.py                # Aggregates all modular sub-routers
-│   ├── health.py                # GET /health, GET / (health check & diagnostics)
+│   ├── health.py                # GET /health, GET /, GET /rate-limit/status, POST /rate-limit/unban
 │   ├── rag.py                   # GET /facts, POST /ask, POST /query (Graph RAG Q&A)
 │   ├── workflow.py              # GET /workflow/graph (LangGraph topology & Mermaid)
 │   └── evaluation.py            # POST /eval/run, GET /eval/latest, GET /eval/benchmark
 │
 ├── core/                        # Core configuration & environment management
 │   ├── __init__.py              # Re-exports Settings, get_settings
-│   └── config.py                # Pydantic Settings, environment validation, multi-LLM detection
+│   └── config.py                # Pydantic Settings, Redis config, multi-LLM detection
 │
 ├── database/                    # Database connection & queries
 │   ├── __init__.py              # Re-exports Neo4j functions
 │   └── neo4j.py                 # Neo4j driver singleton, session manager, Cypher queries
 │
+├── middleware/                  # HTTP Middleware
+│   ├── __init__.py              # Exports RateLimitMiddleware
+│   └── rate_limit.py            # Sliding-window rate limiter & ban verification middleware
+│
 ├── schemas/                     # Pydantic request & response data models (DTOs)
 │   ├── __init__.py              # Re-exports all data models
-│   └── models.py                # AskRequest, AskResponse, HealthResponse, FactsResponse, etc.
+│   └── models.py                # AskRequest, AskResponse, HealthResponse, RateLimitStatusResponse, etc.
 │
 ├── services/                    # Business logic & LLM services
 │   ├── __init__.py              # Re-exports LLM, RAG & Jev services
 │   ├── jev_service.py           # Jev System One decision engine & TypeSafe API integration
 │   ├── llm_service.py           # OpenAI & Groq client initialization, completions & LangSmith wrapping
-│   └── rag_service.py           # Graph RAG pipeline execution & response synthesis
+│   ├── rag_service.py           # Graph RAG pipeline execution & response synthesis
+│   └── rate_limiter.py          # Redis sorted set sliding window & in-memory fallback rate limiter
 │
 ├── workflows/                   # LangGraph orchestration state machines
 │   ├── __init__.py              # Re-exports workflow compiler & runner
@@ -188,6 +193,33 @@ curl -X POST http://localhost:8000/eval/run \
 | `POST` | `/ask` | `api/rag.py` | Ask question orchestrated via LangGraph with multi-LLM failover (traced in LangSmith) |
 | `POST` | `/query` | `api/rag.py` | Alias for `/ask` |
 | `POST` | `/eval/run` | `api/evaluation.py` | Execute DeepEval pipeline evaluation (Groq / OpenAI) |
+| `GET` | `/rate-limit/status` | `api/health.py` | Check current client IP rate limit status, requests in windows, and ban state |
+| `POST` | `/rate-limit/unban` | `api/health.py` | Administratively unban a client IP (clears ban in Redis/memory) |
+
+---
+
+## 🛡️ Redis Sliding-Window Rate Limiting & Auto-Ban Architecture
+
+To prevent API denial-of-service, automated scraping, and token-cost runaway, the application enforces strict multi-tier rate limiting via `RateLimitMiddleware` and `RedisRateLimiter`:
+
+### Strict Enforcement Rules
+
+| Window / Scope | Limit | Violation Penalty | Redis TTL | Behavior upon Expiration |
+| :--- | :--- | :--- | :--- | :--- |
+| **Endpoint `/eval/run`** | **1 request/second** | **50-minute IP ban** | 3000 seconds | **Automatic unban**: Redis key evicts at TTL 0; requests immediately allowed |
+| **Global Per-Second Burst** | **5 requests/second** | **30-minute IP ban** | 1800 seconds | **Automatic unban**: Redis key evicts at TTL 0; requests immediately allowed |
+| **Global Per-Minute Volume** | **250 requests/minute** | **40-minute IP ban** | 2400 seconds | **Automatic unban**: Redis key evicts at TTL 0; requests immediately allowed |
+
+### Key Architectural Highlights
+1. **Sliding-Window Sorted Sets (`ZSET`)**: Requests are stored with microsecond/millisecond timestamps. `ZREMRANGEBYSCORE` trims expired window entries atomically, avoiding fixed-window boundary doubling vulnerabilities.
+2. **Native Redis TTL Expiration**: Ban records are stored under `rate_limit:ban:{client_ip}` with exact Redis expiration (`ex=1800` or `ex=2400`). There is no cron worker or background polling needed—Redis evicts the ban key at the exact second, instantly restoring API access.
+3. **HTTP 429 Standard Headers**:
+   - `Retry-After`: Remaining seconds until ban expiration.
+   - `X-RateLimit-Banned: true`: Signals active temporary ban to downstream clients.
+   - `X-RateLimit-Limit-Second: 5`: Burst window ceiling.
+   - `X-RateLimit-Limit-Minute: 250`: Volume window ceiling.
+4. **Dual-Mode Graceful Fallback**: If Redis is offline or undergoing maintenance, the limiter seamlessly falls back to a thread-safe `InMemoryRateLimiter` with matching sliding-window logic.
+
 | `GET` | `/eval/latest` | `api/evaluation.py` | Retrieve latest cached DeepEval evaluation report |
 | `GET` | `/eval/benchmark`| `api/evaluation.py` | Retrieve benchmark evaluation dataset |
 | `GET` | `/docs` | `main.py` | Interactive Swagger UI |

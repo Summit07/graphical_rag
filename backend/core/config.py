@@ -37,6 +37,21 @@ class Settings:
     ENABLE_JEV_DETERMINISTIC: bool = os.getenv("ENABLE_JEV_DETERMINISTIC", "true").lower() in ("true", "1", "yes")
     JEV_CONFIDENCE_THRESHOLD: float = float(os.getenv("JEV_CONFIDENCE_THRESHOLD", "0.75"))
 
+    # Redis & Rate Limiting Configuration
+    REDIS_URL: str = os.getenv("REDIS_URL", "redis://localhost:6379/0")
+    REDIS_HOST: str = os.getenv("REDIS_HOST", "localhost")
+    REDIS_PORT: int = int(os.getenv("REDIS_PORT", "6379"))
+    REDIS_PASSWORD: Optional[str] = os.getenv("REDIS_PASSWORD")
+    ENABLE_RATE_LIMITING: bool = os.getenv("ENABLE_RATE_LIMITING", "true").lower() in ("true", "1", "yes")
+    # Global Rate Limits
+    RATE_LIMIT_PER_SEC: int = int(os.getenv("RATE_LIMIT_PER_SEC", "5"))
+    BAN_DURATION_SEC_VIOLATION: int = int(os.getenv("BAN_DURATION_SEC_VIOLATION", "1800"))  # 30 mins (1800s)
+    RATE_LIMIT_PER_MIN: int = int(os.getenv("RATE_LIMIT_PER_MIN", "250"))
+    BAN_DURATION_MIN_VIOLATION: int = int(os.getenv("BAN_DURATION_MIN_VIOLATION", "2400"))  # 40 mins (2400s)
+    # Endpoint-Specific Rate Limit for /eval/run (1 req/sec -> 50 mins ban)
+    RATE_LIMIT_EVAL_RUN_PER_SEC: int = int(os.getenv("RATE_LIMIT_EVAL_RUN_PER_SEC", "1"))
+    BAN_DURATION_EVAL_RUN_VIOLATION: int = int(os.getenv("BAN_DURATION_EVAL_RUN_VIOLATION", "3000"))  # 50 mins (3000s)
+
     # Multi-Provider Routing & Failover Configuration
     PRIMARY_LLM_PROVIDER: str = os.getenv("PRIMARY_LLM_PROVIDER", "groq").lower()
     ENABLE_LLM_FALLBACK: bool = os.getenv("ENABLE_LLM_FALLBACK", "true").lower() in ("true", "1", "yes")
@@ -88,6 +103,16 @@ class Settings:
 
     def is_jev_enabled(self) -> bool:
         return self.ENABLE_JEV_DETERMINISTIC
+
+    def is_rate_limiting_enabled(self) -> bool:
+        return self.ENABLE_RATE_LIMITING
+
+    def get_redis_url(self) -> str:
+        if self.REDIS_URL:
+            return self.REDIS_URL
+        if self.REDIS_PASSWORD:
+            return f"redis://:{self.REDIS_PASSWORD}@{self.REDIS_HOST}:{self.REDIS_PORT}/0"
+        return f"redis://{self.REDIS_HOST}:{self.REDIS_PORT}/0"
 
     def get_active_providers(self) -> List[str]:
         providers = []
