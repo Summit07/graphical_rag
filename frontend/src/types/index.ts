@@ -11,7 +11,8 @@ export interface HealthResponse {
   langsmith_tracing: boolean;
   langsmith_project: string;
   langgraph_orchestration: boolean;
-  ragas_available: boolean;
+  deepeval_available?: boolean;
+  ragas_available?: boolean;
   neo4j_uri?: string | null;
   openai_model: string;
   groq_model: string;
@@ -87,10 +88,13 @@ export interface EvaluationSample {
   answer_relevancy: number;
   context_precision: number;
   context_recall: number;
+  reason?: string | null;
 }
 
 export interface EvaluationResponse {
   timestamp: string;
+  evaluator_framework?: string;
+  evaluator_model?: string;
   sample_count: number;
   duration_seconds: number;
   langsmith_tracing: boolean;

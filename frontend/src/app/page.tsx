@@ -39,7 +39,7 @@ export default function Home() {
   const [factsLoading, setFactsLoading] = useState(false);
   const [factsError, setFactsError] = useState<string | null>(null);
 
-  // Ragas evaluation state
+  // DeepEval evaluation state
   const [evaluation, setEvaluation] = useState<EvaluationResponse | null>(null);
   const [evalLoading, setEvalLoading] = useState(false);
   const [benchmarkCases, setBenchmarkCases] = useState<BenchmarkCase[]>([]);
@@ -176,7 +176,7 @@ export default function Home() {
               }`}
             >
               <Activity className="w-4 h-4" />
-              <span>RAGAS Eval</span>
+              <span>DeepEval</span>
               {evaluation?.overall_scores?.rag_score !== undefined && (
                 <span
                   className={`text-[10px] px-1.5 py-0.2 rounded-full font-mono ${
@@ -230,7 +230,7 @@ export default function Home() {
               Graph RAG Platform
             </span>
             <span>•</span>
-            <span>Neo4j + LangSmith Tracing + RAGAS Evaluation</span>
+            <span>Neo4j + LangSmith Tracing + DeepEval Evaluation</span>
           </div>
 
           <div className="flex items-center gap-4">

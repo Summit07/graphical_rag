@@ -94,7 +94,7 @@ class ApiService {
 
       return await res.json();
     } catch (err: any) {
-      throw new Error(err.message || "Failed to run RAGAS evaluation.");
+      throw new Error(err.message || "Failed to run DeepEval evaluation.");
     }
   }
 

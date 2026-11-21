@@ -85,8 +85,8 @@ app = FastAPI(
             "description": "Inspect graph facts and relationships directly from Neo4j.",
         },
         {
-            "name": "Evaluation (RAGAS)",
-            "description": "Evaluate RAG pipeline metrics (Faithfulness, Answer Relevancy, Precision, Recall).",
+            "name": "Evaluation (DeepEval)",
+            "description": "Evaluate RAG pipeline metrics (Faithfulness, Answer Relevancy, Contextual Precision, Contextual Recall) using DeepEval.",
         },
         {
             "name": "System",

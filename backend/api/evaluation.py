@@ -3,29 +3,29 @@ from fastapi import APIRouter, HTTPException, status
 
 try:
     from backend.core.config import get_settings
-    from backend.evaluation.ragas_evaluator import (
+    from backend.evaluation.deepeval_evaluator import (
         DEFAULT_BENCHMARK_CASES,
         get_latest_evaluation,
-        run_ragas_evaluation,
+        run_deepeval_evaluation,
     )
     from backend.schemas.models import EvaluationResponse, EvaluationRunRequest, TestCase
 except ImportError:
     from core.config import get_settings
-    from evaluation.ragas_evaluator import (
+    from evaluation.deepeval_evaluator import (
         DEFAULT_BENCHMARK_CASES,
         get_latest_evaluation,
-        run_ragas_evaluation,
+        run_deepeval_evaluation,
     )
     from schemas.models import EvaluationResponse, EvaluationRunRequest, TestCase
 
-router = APIRouter(tags=["Evaluation (RAGAS)"])
+router = APIRouter(tags=["Evaluation (DeepEval)"])
 
 
 @router.get(
     "/eval/benchmark",
     response_model=List[TestCase],
     summary="Get default evaluation benchmark cases",
-    description="Returns the standard benchmark dataset used to evaluate the Graph RAG pipeline with RAGAS.",
+    description="Returns the standard benchmark dataset used to evaluate the Graph RAG pipeline with DeepEval.",
 )
 def get_benchmark():
     return [TestCase(**c) for c in DEFAULT_BENCHMARK_CASES]
@@ -34,8 +34,8 @@ def get_benchmark():
 @router.get(
     "/eval/latest",
     response_model=Optional[EvaluationResponse],
-    summary="Get latest RAGAS evaluation results",
-    description="Returns the most recently executed RAGAS evaluation report, scores, and diagnostics.",
+    summary="Get latest DeepEval evaluation results",
+    description="Returns the most recently executed DeepEval evaluation report, scores, and diagnostics.",
 )
 def get_latest_eval():
     latest = get_latest_evaluation()
@@ -50,11 +50,11 @@ def get_latest_eval():
 @router.post(
     "/eval/run",
     response_model=EvaluationResponse,
-    summary="Run RAGAS evaluation on Graph RAG pipeline",
+    summary="Run DeepEval evaluation on Graph RAG pipeline",
     description=(
-        "Executes RAGAS evaluation computing numeric scores for Faithfulness, "
-        "Answer Relevancy, Context Precision, and Context Recall. "
-        "Uses OpenAI or Groq as the evaluator model and logs traces to LangSmith."
+        "Executes DeepEval evaluation computing numeric scores for Faithfulness, "
+        "Answer Relevancy, Contextual Precision, and Contextual Recall. "
+        "Uses Groq or OpenAI as the evaluator model and logs traces to LangSmith."
     ),
 )
 def trigger_evaluation(request: Optional[EvaluationRunRequest] = None):
@@ -83,7 +83,7 @@ def trigger_evaluation(request: Optional[EvaluationRunRequest] = None):
             custom_cases = [c.dict() for c in request.custom_cases]
 
     try:
-        results = run_ragas_evaluation(
+        results = run_deepeval_evaluation(
             test_cases=custom_cases,
             limit=limit,
             preferred_provider=preferred_provider,
@@ -92,5 +92,5 @@ def trigger_evaluation(request: Optional[EvaluationRunRequest] = None):
     except Exception as exc:
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"RAGAS evaluation failed: {str(exc)}",
+            detail=f"DeepEval evaluation failed: {str(exc)}",
         )

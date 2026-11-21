@@ -51,12 +51,12 @@ class Settings:
     API_VERSION: str = "1.2.0"
     API_DESCRIPTION: str = (
         "FastAPI backend for Graph RAG with Neo4j, LangGraph orchestration, "
-        "OpenAI + Groq multi-LLM failover, LangSmith Observability, and RAGAS evaluation."
+        "OpenAI + Groq multi-LLM failover, LangSmith Observability, and DeepEval evaluation."
     )
 
     def __init__(self):
         # Propagate LangSmith configuration to environment variables
-        # so LangChain, LangSmith SDK, and RAGAS pick them up automatically
+        # so LangChain, LangSmith SDK, and DeepEval pick them up automatically
         if self.is_langsmith_enabled():
             os.environ["LANGCHAIN_TRACING_V2"] = "true"
             if self.LANGCHAIN_API_KEY:

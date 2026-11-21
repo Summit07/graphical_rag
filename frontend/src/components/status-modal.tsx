@@ -229,16 +229,16 @@ export function StatusModal({
                 </div>
               </div>
 
-              {/* RAGAS Evaluation Card */}
+              {/* DeepEval Evaluation Card */}
               <div className="p-3 rounded-xl border border-slate-200/80 dark:border-slate-800/80 bg-slate-50/50 dark:bg-slate-900/50 flex items-center justify-between">
                 <div className="flex items-center gap-3">
                   <div className="p-2 rounded-lg bg-teal-500/10 text-teal-600 dark:text-teal-400">
                     <Layers className="w-4 h-4" />
                   </div>
                   <div>
-                    <h4 className="text-xs font-semibold">RAGAS Evaluator</h4>
+                    <h4 className="text-xs font-semibold">DeepEval Evaluator</h4>
                     <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                      Faithfulness, Relevancy, Precision, Recall
+                      Faithfulness, Relevancy, Contextual Precision, Recall
                     </p>
                   </div>
                 </div>

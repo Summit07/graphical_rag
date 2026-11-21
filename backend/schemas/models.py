@@ -89,13 +89,13 @@ class AskResponse(BaseModel):
 
 
 class TestCase(BaseModel):
-    """A test case for RAGAS evaluation."""
+    """A test case for DeepEval RAG evaluation."""
     question: str = Field(..., example="Who sells the phone case related to iPhone 16?")
     ground_truth: str = Field(..., example="Seller ABC sells the phone case related to iPhone 16.")
 
 
 class EvaluationRunRequest(BaseModel):
-    """Request payload to trigger a RAGAS evaluation run."""
+    """Request payload to trigger a DeepEval evaluation run."""
     custom_cases: Optional[List[TestCase]] = Field(
         default=None,
         description="Optional custom benchmark cases. If omitted, default benchmark cases are evaluated.",
@@ -109,13 +109,13 @@ class EvaluationRunRequest(BaseModel):
     )
     preferred_provider: Optional[str] = Field(
         default=None,
-        description="Optional preferred provider for evaluation ('openai' or 'groq')",
-        example="openai",
+        description="Optional preferred provider for evaluation ('groq' or 'openai')",
+        example="groq",
     )
 
 
 class OverallScores(BaseModel):
-    """Composite and individual RAGAS metric scores."""
+    """Composite and individual DeepEval metric scores."""
     rag_score: float = Field(..., description="Average composite RAG score", example=0.9450)
     faithfulness: float = Field(..., description="Factual consistency with retrieved graph facts", example=0.9800)
     answer_relevancy: float = Field(..., description="Relevance of answer to the user question", example=0.9250)
@@ -130,19 +130,22 @@ class EvaluationSample(BaseModel):
     answer: str = Field(..., example="Seller ABC sells the phone case related to iPhone 16.")
     ground_truth: str = Field(..., example="Seller ABC sells the phone case related to iPhone 16.")
     contexts_count: int = Field(..., example=5)
-    llm_provider: str = Field(..., description="LLM provider used for this sample", example="openai")
+    llm_provider: str = Field(..., description="LLM provider used for this sample", example="groq")
     faithfulness: float = Field(..., example=1.0)
     answer_relevancy: float = Field(..., example=0.95)
     context_precision: float = Field(..., example=0.92)
     context_recall: float = Field(..., example=1.0)
+    reason: Optional[str] = Field(default=None, description="DeepEval explanation/rationale for the metric score")
 
 
 class EvaluationResponse(BaseModel):
-    """Comprehensive RAGAS evaluation response."""
-    timestamp: str = Field(..., example="2026-11-09T12:00:00Z")
+    """Comprehensive DeepEval evaluation response."""
+    timestamp: str = Field(..., example="2026-11-20T12:00:00Z")
+    evaluator_framework: str = Field(default="DeepEval", example="DeepEval")
+    evaluator_model: Optional[str] = Field(default=None, example="qwen/qwen3.8-27b")
     sample_count: int = Field(..., example=4)
     duration_seconds: float = Field(..., example=14.32)
-    langsmith_tracing: bool = Field(..., description="Whether RAGAS evaluators logged traces to LangSmith", example=True)
+    langsmith_tracing: bool = Field(..., description="Whether evaluator logged traces to LangSmith", example=True)
     langsmith_project: str = Field(..., example="graph-rag-system")
     overall_scores: OverallScores
     samples: List[EvaluationSample]
@@ -198,7 +201,8 @@ class HealthResponse(BaseModel):
     langsmith_tracing: bool = Field(..., description="Whether LangSmith observability is active", example=True)
     langsmith_project: str = Field(..., example="graph-rag-system")
     langgraph_orchestration: bool = Field(..., description="Whether LangGraph workflow is active", example=True)
-    ragas_available: bool = Field(..., description="Whether RAGAS evaluation module is installed and available", example=True)
+    deepeval_available: bool = Field(default=True, description="Whether DeepEval evaluation module is active", example=True)
+    ragas_available: bool = Field(default=True, description="Legacy alias for evaluation module availability", example=True)
     neo4j_uri: Optional[str] = Field(None, example="neo4j+s://xxx.databases.neo4j.io")
     openai_model: str = Field(..., example="gpt-4.1-mini")
     groq_model: str = Field(..., example="qwen/qwen3.8-27b")

@@ -33,15 +33,15 @@ def root():
             "primary_llm": settings.PRIMARY_LLM_PROVIDER,
             "failover_enabled": settings.ENABLE_LLM_FALLBACK and len([p for p in active_providers if p != "jev"]) > 1,
             "observability": "LangSmith",
-            "evaluation": "RAGAS",
+            "evaluation": "DeepEval",
         },
         "endpoints": {
             "GET /facts": "Retrieve facts stored as nodes and relationships from Neo4j",
             "POST /ask": "Ask a question with automatic multi-LLM failover (OpenAI <-> Groq)",
             "POST /query": "Alias for /ask",
             "GET /workflow/graph": "Inspect the LangGraph state machine topology and Mermaid flowchart",
-            "POST /eval/run": "Run RAGAS evaluation over benchmark dataset",
-            "GET /eval/latest": "Get latest RAGAS evaluation results",
+            "POST /eval/run": "Run DeepEval evaluation over benchmark dataset",
+            "GET /eval/latest": "Get latest DeepEval evaluation results",
             "GET /eval/benchmark": "Get default evaluation benchmark questions",
         },
     }

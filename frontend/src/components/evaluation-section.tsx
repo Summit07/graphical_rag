@@ -60,7 +60,7 @@ export function EvaluationSection({
           </div>
           <div>
             <h2 className="text-xl font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2">
-              <span>RAGAS Pipeline Evaluation</span>
+              <span>DeepEval Pipeline Evaluation</span>
               <span className="text-xs px-2.5 py-0.5 rounded-full bg-purple-500/10 text-purple-600 dark:text-purple-400 font-semibold border border-purple-500/20">
                 LangSmith Traced
               </span>
@@ -79,12 +79,12 @@ export function EvaluationSection({
           {loading ? (
             <>
               <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-              <span>Evaluating with RAGAS...</span>
+              <span>Evaluating with DeepEval...</span>
             </>
           ) : (
             <>
               <Play className="w-4 h-4 fill-white" />
-              <span>Run RAGAS Evaluation</span>
+              <span>Run DeepEval Evaluation</span>
             </>
           )}
         </button>
@@ -100,7 +100,7 @@ export function EvaluationSection({
             </span>{" "}
             <span className="text-slate-600 dark:text-slate-300">
               {evaluation?.langsmith_tracing
-                ? `Active for project "${evaluation.langsmith_project}". All LLM calls and Ragas evaluators log traces automatically.`
+                ? `Active for project "${evaluation.langsmith_project}". All LLM calls and DeepEval evaluators log traces automatically.`
                 : "Configurable via LANGCHAIN_TRACING_V2=true and LANGCHAIN_API_KEY."}
             </span>
           </div>
@@ -134,10 +134,10 @@ export function EvaluationSection({
           <div className="w-12 h-12 border-3 border-purple-500 border-t-transparent rounded-full animate-spin mx-auto" />
           <div>
             <h4 className="text-sm font-bold text-slate-800 dark:text-slate-200">
-              Executing Graph RAG Pipeline & Scoring with RAGAS
+              Executing Graph RAG Pipeline & Scoring with DeepEval
             </h4>
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 max-w-md mx-auto">
-              Running predictions, querying Neo4j facts, and evaluating Faithfulness, Answer Relevancy, and Context Precision. Traces are streaming to LangSmith.
+              Running predictions, querying Neo4j facts, and evaluating Faithfulness, Answer Relevancy, and Contextual Precision. Traces are streaming to LangSmith.
             </p>
           </div>
         </div>
@@ -303,6 +303,14 @@ export function EvaluationSection({
                     </p>
                   </div>
                 </div>
+
+                {/* DeepEval Diagnostic Rationale */}
+                {s.reason && (
+                  <div className="p-2.5 rounded-xl bg-purple-500/5 dark:bg-purple-900/10 border border-purple-500/20 text-[11px] text-slate-600 dark:text-slate-300">
+                    <span className="font-semibold text-purple-600 dark:text-purple-400 mr-1.5">DeepEval Diagnostic:</span>
+                    {s.reason}
+                  </div>
+                )}
               </div>
             ))}
           </div>
@@ -317,7 +325,7 @@ export function EvaluationSection({
             No Evaluation Run Yet
           </h4>
           <p className="text-xs text-slate-500 dark:text-slate-400 max-w-md mx-auto">
-            Click the "Run RAGAS Evaluation" button above to evaluate your Graph RAG pipeline across {benchmarkCases.length || 4} benchmark questions.
+            Click the "Run DeepEval Evaluation" button above to evaluate your Graph RAG pipeline across {benchmarkCases.length || 4} benchmark questions.
           </p>
         </div>
       )}

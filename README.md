@@ -1,4 +1,4 @@
-# Graph RAG Platform (FastAPI + Next.js + Neo4j + Jev System One + LangGraph + OpenAI + Groq Failover + LangSmith + RAGAS)
+# Graph RAG Platform (FastAPI + Next.js + Neo4j + Jev System One + LangGraph + OpenAI + Groq Failover + LangSmith + DeepEval)
 
 A production-ready, full-stack **Graph RAG (Retrieval-Augmented Generation)** application combining knowledge graphs with deterministic decision models, modern LLM orchestration, automated multi-provider failover, and end-to-end observability:
 
@@ -6,10 +6,10 @@ A production-ready, full-stack **Graph RAG (Retrieval-Augmented Generation)** ap
 - **🔄 Multi-LLM Automated Failover**: Dual-engine integration supporting both **OpenAI** and **Groq**. If the primary provider encounters token exhaustion, rate limits (HTTP 429), or an outage, the system automatically switches to the alternative provider without interrupting the user.
 - **🕸️ LangGraph StateGraph Orchestration**: Stateful workflow engine managing Neo4j fact retrieval, Jev System One decision classification, deterministic fast-path execution, conditional routing, primary LLM generation, failover execution, and response synthesis.
 - **FastAPI Modular Backend**: Python 3.12 REST API organized into purpose-driven folders (`api`, `core`, `database`, `schemas`, `services`, `workflows`, `evaluation`, `scripts`) with interactive Swagger UI at `/docs`.
-- **Next.js 14 Modern Frontend**: User-friendly UI featuring Tailwind CSS, dark/light theme switching (`next-themes`), radiant color gradient effects, interactive particles background, multi-LLM provider selection, live failover alerts, facts explorer, and RAGAS metrics dashboard.
+- **Next.js 14 Modern Frontend**: User-friendly UI featuring Tailwind CSS, dark/light theme switching (`next-themes`), radiant color gradient effects, interactive particles background, multi-LLM provider selection, live failover alerts, facts explorer, and DeepEval metrics dashboard.
 - **Neo4j Graph Database**: Entity-relationship knowledge graph storing nodes and relationships for context extraction.
-- **LangSmith Observability**: End-to-end tracing across all LangGraph nodes, retrievers, primary LLM attempts, fallback spans, and RAGAS evaluators.
-- **RAGAS Pipeline Evaluation**: Automated evaluation measuring Faithfulness, Answer Relevancy, Context Precision, and Context Recall using either OpenAI or Groq.
+- **LangSmith Observability**: End-to-end tracing across all LangGraph nodes, retrievers, primary LLM attempts, fallback spans, and DeepEval evaluators.
+- **DeepEval Pipeline Evaluation**: Automated evaluation measuring Faithfulness, Answer Relevancy, Contextual Precision, and Contextual Recall using Groq or OpenAI.
 - **Docker Compose Deployment**: Lightweight containerized setup with multi-stage builds connected via a dedicated Docker bridge network.
 
 ---
@@ -48,14 +48,14 @@ graphical_rag/
 │   │   ├── __init__.py          # Exports workflow compiler & runner
 │   │   └── graph_rag.py         # StateGraph definition, nodes, conditional failover routers
 │   │
-│   ├── evaluation/              # RAGAS pipeline evaluation
+│   ├── evaluation/              # DeepEval pipeline evaluation
 │   │   ├── __init__.py          # Exports evaluation runner & benchmarks
-│   │   ├── ragas_evaluator.py   # Benchmark evaluation runner, scoring metrics & caching
+│   │   ├── deepeval_evaluator.py # Benchmark evaluation runner, scoring metrics & caching
 │   │   └── eval_results/        # Cached evaluation output JSON files
 │   │
 │   ├── scripts/                 # Standalone CLI tools & utilities
 │   │   ├── __init__.py
-│   │   └── evaluate_ragas.py    # CLI script to run RAGAS benchmark evaluations
+│   │   └── evaluate_deepeval.py # CLI script to run DeepEval benchmark evaluations
 │   │
 │   ├── main.py                  # FastAPI application entrypoint, middleware, lifespan & router mounting
 │   ├── Dockerfile               # Multi-stage lightweight Docker build
@@ -66,7 +66,7 @@ graphical_rag/
 │   ├── src/
 │   │   ├── app/                 # Next.js 14 App Router
 │   │   │   ├── layout.tsx       # Root layout with ThemeProvider and fonts
-│   │   │   ├── page.tsx         # Main tabbed dashboard (Ask AI, Graph Facts, RAGAS Eval)
+│   │   │   ├── page.tsx         # Main tabbed dashboard (Ask AI, Graph Facts, DeepEval)
 │   │   │   └── globals.css      # Custom glass-panel styles and color gradients
 │   │   │
 │   │   ├── components/          # Reusable UI components
@@ -74,7 +74,7 @@ graphical_rag/
 │   │   │   ├── hero.tsx         # Gradient hero banner with feature highlights
 │   │   │   ├── ask-section.tsx  # Q&A interface with provider selector, failover alert, workflow trail
 │   │   │   ├── facts-explorer.tsx # Interactive Neo4j knowledge graph viewer & search
-│   │   │   ├── evaluation-section.tsx # Quantitative RAGAS benchmark dashboard & score cards
+│   │   │   ├── evaluation-section.tsx # Quantitative DeepEval benchmark dashboard & score cards
 │   │   │   ├── status-modal.tsx # Diagnostic modal (Neo4j, OpenAI, Groq, LangGraph, LangSmith)
 │   │   │   ├── interactive-bg.tsx # Canvas particles animation background
 │   │   │   ├── theme-provider.tsx # Next-themes provider wrapper
@@ -257,30 +257,30 @@ LANGCHAIN_ENDPOINT=https://api.smith.langchain.com
 
 ---
 
-## 📊 RAGAS Evaluation Framework
+## 📊 DeepEval Evaluation Framework
 
-**RAGAS** (Retrieval Augmented Generation Assessment) quantitatively scores the groundedness and quality of the Graph RAG pipeline.
+**DeepEval** quantitatively scores the groundedness and quality of the Graph RAG pipeline using production-grade evaluation metrics.
 
 ### Supported Evaluation Providers:
-- **OpenAI**: Evaluates using `ChatOpenAI` and `OpenAIEmbeddings`.
-- **Groq**: Evaluates using `ChatGroq` (`llama-3.3-70b-versatile`).
+- **Groq**: Ultra-low latency evaluator using `qwen/qwen3.8-27b`.
+- **OpenAI**: Evaluates using `gpt-4.1-mini` or `gpt-4o`.
 
 ### Key Evaluation Metrics
 | Metric | Description | What It Measures |
 | :--- | :--- | :--- |
 | **Faithfulness** | Ratio of claims in the generated answer that can be inferred from the retrieved graph context. | **Hallucination Prevention**: Ensures the LLM does not invent relationships, products, or sellers. |
 | **Answer Relevancy** | Semantic similarity between the user question and the generated answer. | **Question Alignment**: Ensures the answer is concise, direct, and avoids irrelevant tangents. |
-| **Context Precision** | Signal-to-noise ratio of relevant facts in the retrieved graph context. | **Retrieval Precision**: Measures how relevant the top facts are to answering the question. |
-| **Context Recall** | Proportion of ground truth information present in the retrieved context. | **Knowledge Coverage**: Measures whether Neo4j returned all required facts. |
+| **Contextual Precision** | Signal-to-noise ratio of relevant facts in the retrieved graph context. | **Retrieval Precision**: Measures how relevant the top facts are to answering the question. |
+| **Contextual Recall** | Proportion of ground truth information present in the retrieved context. | **Knowledge Coverage**: Measures whether Neo4j returned all required facts. |
 
 ### Running Evaluations
 
 #### Option 1: Via the Web UI
-Open the Next.js app at [http://localhost:3000](http://localhost:3000), select the **RAGAS Eval** tab, and click **Run RAGAS Evaluation**.
+Open the Next.js app at [http://localhost:3000](http://localhost:3000), select the **DeepEval** tab, and click **Run DeepEval Evaluation**.
 
 #### Option 2: Via FastAPI Swagger UI
 Open [http://localhost:8000/docs](http://localhost:8000/docs) and execute:
-- `POST /eval/run` (Triggers RAGAS evaluation; accepts optional `preferred_provider`: `"openai"` or `"groq"`)
+- `POST /eval/run` (Triggers DeepEval evaluation; accepts optional `preferred_provider`: `"groq"` or `"openai"`)
 - `GET /eval/latest` (Retrieves cached evaluation report)
 - `GET /eval/benchmark` (Inspects benchmark test cases)
 - `GET /workflow/graph` (Inspects the LangGraph state machine)
@@ -288,7 +288,7 @@ Open [http://localhost:8000/docs](http://localhost:8000/docs) and execute:
 #### Option 3: Via CLI Script
 Run from your terminal:
 ```bash
-python backend/scripts/evaluate_ragas.py
+python backend/scripts/evaluate_deepeval.py
 ```
 
 ---

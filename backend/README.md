@@ -1,6 +1,6 @@
 # Graph RAG FastAPI Backend
 
-FastAPI backend powered by **LangGraph StateGraph orchestration**, **Multi-LLM Automated Failover (OpenAI + Groq)**, **LangSmith end-to-end tracing**, and **RAGAS automated pipeline evaluation**.
+FastAPI backend powered by **LangGraph StateGraph orchestration**, **Multi-LLM Automated Failover (Groq + OpenAI)**, **LangSmith end-to-end tracing**, and **DeepEval automated pipeline evaluation**.
 
 ---
 
@@ -40,14 +40,14 @@ backend/
 │   ├── __init__.py              # Re-exports workflow compiler & runner
 │   └── graph_rag.py             # StateGraph definition, nodes, conditional failover routers
 │
-├── evaluation/                  # RAGAS pipeline evaluation
+├── evaluation/                  # DeepEval pipeline evaluation
 │   ├── __init__.py              # Re-exports evaluation runner & benchmarks
-│   ├── ragas_evaluator.py       # Benchmark evaluation runner, scoring metrics & caching
+│   ├── deepeval_evaluator.py    # Benchmark evaluation runner, scoring metrics & caching
 │   └── eval_results/            # Cached evaluation output JSON files
 │
 ├── scripts/                     # Standalone CLI tools & utilities
 │   ├── __init__.py
-│   └── evaluate_ragas.py        # CLI script to run RAGAS benchmark evaluations
+│   └── evaluate_deepeval.py     # CLI script to run DeepEval benchmark evaluations
 │
 ├── main.py                      # FastAPI application entrypoint, middleware, lifespan & router mounting
 ├── Dockerfile                   # Multi-stage lightweight Docker build
@@ -153,26 +153,26 @@ View traces at [https://smith.langchain.com](https://smith.langchain.com).
 
 ---
 
-## 📊 RAGAS Evaluation
+## 📊 DeepEval Evaluation
 
 Run automated evaluation to calculate quantitative metric scores:
 - **Faithfulness**: Groundedness in graph facts (hallucination prevention).
 - **Answer Relevancy**: Query semantic relevance.
-- **Context Precision**: Fact retrieval precision.
-- **Context Recall**: Coverage of required concepts.
+- **Contextual Precision**: Fact retrieval precision.
+- **Contextual Recall**: Coverage of required concepts.
 
-Supports evaluation using either OpenAI or Groq.
+Supports evaluation using either Groq or OpenAI.
 
 ### Running Evaluation via CLI
 ```bash
-python backend/scripts/evaluate_ragas.py
+python backend/scripts/evaluate_deepeval.py
 ```
 
 ### Running Evaluation via API
 ```bash
 curl -X POST http://localhost:8000/eval/run \
   -H "Content-Type: application/json" \
-  -d '{"limit": 200, "preferred_provider": "openai"}'
+  -d '{"limit": 200, "preferred_provider": "groq"}'
 ```
 
 ---
@@ -187,7 +187,7 @@ curl -X POST http://localhost:8000/eval/run \
 | `GET` | `/facts` | `api/rag.py` | Retrieve facts (`source -[relationship]-> target`) stored in Neo4j |
 | `POST` | `/ask` | `api/rag.py` | Ask question orchestrated via LangGraph with multi-LLM failover (traced in LangSmith) |
 | `POST` | `/query` | `api/rag.py` | Alias for `/ask` |
-| `POST` | `/eval/run` | `api/evaluation.py` | Execute RAGAS pipeline evaluation (OpenAI / Groq) |
-| `GET` | `/eval/latest` | `api/evaluation.py` | Retrieve latest cached RAGAS evaluation report |
+| `POST` | `/eval/run` | `api/evaluation.py` | Execute DeepEval pipeline evaluation (Groq / OpenAI) |
+| `GET` | `/eval/latest` | `api/evaluation.py` | Retrieve latest cached DeepEval evaluation report |
 | `GET` | `/eval/benchmark`| `api/evaluation.py` | Retrieve benchmark evaluation dataset |
 | `GET` | `/docs` | `main.py` | Interactive Swagger UI |

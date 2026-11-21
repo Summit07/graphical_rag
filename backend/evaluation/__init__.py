@@ -1,6 +1,7 @@
-from .ragas_evaluator import (
+from .deepeval_evaluator import (
     DEFAULT_BENCHMARK_CASES,
     get_latest_evaluation,
+    run_deepeval_evaluation,
     run_ragas_evaluation,
     save_evaluation,
 )
@@ -8,6 +9,7 @@ from .ragas_evaluator import (
 __all__ = [
     "DEFAULT_BENCHMARK_CASES",
     "get_latest_evaluation",
+    "run_deepeval_evaluation",
     "run_ragas_evaluation",
     "save_evaluation",
 ]

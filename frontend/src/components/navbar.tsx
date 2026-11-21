@@ -53,7 +53,7 @@ export function Navbar({
               </span>
             </div>
             <p className="text-xs text-slate-500 dark:text-slate-400 hidden sm:block">
-              Knowledge Graph Augmented Intelligence with RAGAS
+              Knowledge Graph Augmented Intelligence with DeepEval
             </p>
           </div>
         </div>
